@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# 银河麒麟 .deb 打包：把 GUI 可执行文件、自带库、Qt 平台插件、启动脚本与桌面入口
+# 组装成可安装的 amd64 包。无需 root；产物落在 build/package/。
+set -euo pipefail
+
+XC_SCRIPT_NAME="package"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kylin-common.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kylin-env.sh"
+
+GUI_BIN="${XC_BUILD_DIR}/bin/hqvplayer"
+if [[ ! -x "${GUI_BIN}" ]]; then
+    fail "GUI 可执行文件不存在：${GUI_BIN}，请先执行 tools/kylin-build.sh 并确认全量构建成功"
+    exit 1
+fi
+
+PKG_NAME="hqvplayer"
+PKG_VERSION="0.1.0"
+PKG_ROOT="${XC_ROOT}/build/package/${PKG_NAME}_${PKG_VERSION}_amd64"
+OUT_DIR="${XC_ROOT}/build/package"
+
+# 打包根：每次使用全新子目录，避免对旧目录做删除操作（兼容受限安全策略）。
+# 旧目录保留在 build/package/ 下，不影响产物； DATESTAMP 便于区分历次产物。
+mkdir -p \
+    "${PKG_ROOT}/DEBIAN" \
+    "${PKG_ROOT}/opt/${PKG_NAME}/bin" \
+    "${PKG_ROOT}/opt/${PKG_NAME}/lib/platforms" \
+    "${PKG_ROOT}/usr/bin" \
+    "${PKG_ROOT}/usr/share/applications" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps"
+
+# ---- 主程序 ----
+install -m 0755 "${GUI_BIN}" "${PKG_ROOT}/opt/${PKG_NAME}/bin/hqvplayer"
+
+# ---- qt.conf：让 Qt 从自带 lib/ 定位平台插件 ----
+cat > "${PKG_ROOT}/opt/${PKG_NAME}/bin/qt.conf" <<'EOF'
+[Paths]
+Plugins = ../lib
+EOF
+
+# ---- 启动包装脚本：设置隔离环境后 exec 真正二进制 ----
+cat > "${PKG_ROOT}/usr/bin/hqvplayer" <<EOF
+#!/bin/sh
+# HQvPlayer 启动器：优先使用随包自带库与插件，强制 xcb 以适配 mpv wid 嵌入。
+XC_ROOT=/opt/${PKG_NAME}
+export LD_LIBRARY_PATH="\${XC_ROOT}/lib\${LD_LIBRARY_PATH:+\${LD_LIBRARY_PATH}}"
+export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-xcb}"
+export QT_QPA_PLATFORM_PLUGIN_PATH="\${XC_ROOT}/lib/platforms"
+export QT_PLUGIN_PATH="\${XC_ROOT}/lib"
+export XC_FFPROBE="\${XC_FFPROBE:-/usr/bin/ffprobe}"
+export XC_FFMPEG="\${XC_FFMPEG:-/usr/bin/ffmpeg}"
+# mpv 要求数值 locale 为 C（Qt 会在构造时重置 setlocale，故用环境变量在进程启动前固定）。
+export LC_NUMERIC=C
+export XC_CACHE_DIR="\${XC_CACHE_DIR:-\${XDG_CACHE_HOME:-\$HOME/.cache}/hqvplayer/proxy}"
+exec "\${XC_ROOT}/bin/hqvplayer" "\$@"
+EOF
+chmod 0755 "${PKG_ROOT}/usr/bin/hqvplayer"
+
+# ---- 自带共享库（Qt5 / libmpv / libav* 等，来自构建归集）----
+# 说明：本环境 process substitution 的 /dev/fd 可能失效，统一先落临时文件再遍历。
+lib_list="${XC_ROOT}/.local-deps/.tmp-package-libs"
+find "${XC_BUILD_DIR}/lib" -maxdepth 1 \( -type f -o -type l \) 2>/dev/null \
+    | grep -E '\.(so|so\.[0-9].*)$' > "${lib_list}" || true
+lib_count=0
+while IFS= read -r library; do
+    [[ -z "${library}" ]] && continue
+    if cp -L "${library}" "${PKG_ROOT}/opt/${PKG_NAME}/lib/" 2>/dev/null; then
+        lib_count=$((lib_count + 1))
+    else
+        log "打包库复制失败（跳过）：${library}"
+    fi
+done < "${lib_list}"
+log "自带共享库：${lib_count} 个"
+
+# 若构建树未归集库，则从本地依赖前缀直接补齐。
+if [[ "${lib_count}" -eq 0 ]]; then
+    find "${XC_DEPS_USR}/${XC_ARCH_LIB}" "${XC_DEPS_USR}/lib" \( -type f -o -type l \) 2>/dev/null \
+        | grep -E '/(libQt5[^/]*\.so|libmpv[^/]*\.so|libavcodec[^/]*\.so|libavformat[^/]*\.so|libavutil[^/]*\.so)' \
+        > "${lib_list}" || true
+    while IFS= read -r library; do
+        [[ -z "${library}" ]] && continue
+        cp -L "${library}" "${PKG_ROOT}/opt/${PKG_NAME}/lib/" 2>/dev/null || true
+    done < "${lib_list}"
+    log "从本地依赖前缀补齐库完成"
+fi
+
+# ---- Qt 平台插件（xcb 必须有，其它一并带上）----
+plugin_count=0
+plugin_list="${XC_ROOT}/.local-deps/.tmp-package-plugins"
+: > "${plugin_list}"
+for plugin_dir in \
+    "${XC_BUILD_DIR}/lib/platforms" \
+    "${XC_DEPS_USR}/${XC_ARCH_LIB}/qt5/plugins/platforms"; do
+    if [[ -d "${plugin_dir}" ]]; then
+        find "${plugin_dir}" -maxdepth 1 -type f -name '*.so' 2>/dev/null >> "${plugin_list}" || true
+    fi
+done
+while IFS= read -r plugin; do
+    [[ -z "${plugin}" ]] && continue
+    cp -L "${plugin}" "${PKG_ROOT}/opt/${PKG_NAME}/lib/platforms/" 2>/dev/null && plugin_count=$((plugin_count + 1)) || true
+done < "${plugin_list}"
+if [[ ! -f "${PKG_ROOT}/opt/${PKG_NAME}/lib/platforms/libqxcb.so" ]]; then
+    fail "缺少 Qt xcb 平台插件 libqxcb.so，GUI 将无法在当前会话启动"
+    exit 1
+fi
+log "Qt 平台插件：${plugin_count} 个（含 libqxcb.so）"
+
+# ---- 版本清单 ----
+if [[ -f "${XC_BUILD_DIR}/VersionManifest.txt" ]]; then
+    install -m 0644 "${XC_BUILD_DIR}/VersionManifest.txt" \
+        "${PKG_ROOT}/opt/${PKG_NAME}/share/VersionManifest.txt" 2>/dev/null || {
+        mkdir -p "${PKG_ROOT}/opt/${PKG_NAME}/share"
+        install -m 0644 "${XC_BUILD_DIR}/VersionManifest.txt" \
+            "${PKG_ROOT}/opt/${PKG_NAME}/share/VersionManifest.txt"
+    }
+fi
+
+# ---- 桌面入口 ----
+cat > "${PKG_ROOT}/usr/share/applications/${PKG_NAME}.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=HQvPlayer
+Comment=本地视频播放器（PotPlayer / 快播简洁风格）
+Comment[en_US]=Local video player
+Exec=hqvplayer %f
+Icon=hqvplayer
+Terminal=false
+Categories=AudioVideo;Player;Video;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;video/x-flv;video/webm;
+EOF
+
+# ---- 图标（简洁播放三角，深底蓝三角，与 UI 主题一致）----
+cat > "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps/${PKG_NAME}.svg" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1b1b1f"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#3a3a42" stroke-width="2"/>
+  <polygon points="25,18 48,32 25,46" fill="#5a90ff"/>
+</svg>
+EOF
+
+# ---- DEBIAN/control ----
+cat > "${PKG_ROOT}/DEBIAN/control" <<EOF
+Package: ${PKG_NAME}
+Version: ${PKG_VERSION}
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: 信创平台团队 <support@example.com>
+Depends: libc6, libstdc++6, ffmpeg
+Description: HQvPlayer 本地视频播放器
+ 自主可控的本地视频播放器，Qt5 Widgets + libmpv，支持本地开放格式与
+ 监控导出录像，畸形录像全自动后台修复。PotPlayer / 快播简洁深色风格。
+ 自带 Qt5 / libmpv / FFmpeg 运行库，RUNPATH 固定 \$ORIGIN/../lib。
+EOF
+
+# ---- 构建 .deb ----
+DEB_FILE="${OUT_DIR}/${PKG_NAME}_${PKG_VERSION}_amd64.deb"
+dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${DEB_FILE}"
+log "打包完成：${DEB_FILE#"${XC_ROOT}/"}"
+
+echo ""
+echo "===== 包信息 ====="
+dpkg-deb --info "${DEB_FILE}" > "${XC_ROOT}/.local-deps/.tmp-package-info.txt" 2>&1 || true
+head -20 "${XC_ROOT}/.local-deps/.tmp-package-info.txt"
+echo ""
+echo "===== 包内文件（前 20 项）====="
+dpkg-deb --contents "${DEB_FILE}" > "${XC_ROOT}/.local-deps/.tmp-package-contents.txt" 2>&1 || true
+head -20 "${XC_ROOT}/.local-deps/.tmp-package-contents.txt"
+echo ""
+echo "文件：${DEB_FILE}"
+echo "大小：$(du -h "${DEB_FILE}" | cut -f1)"

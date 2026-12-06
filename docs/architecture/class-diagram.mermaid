@@ -1,0 +1,182 @@
+classDiagram
+    class ResultCode {
+        <<enumeration>>
+        Ok
+        InvalidArgument
+        NotFound
+        Timeout
+        ParseError
+        IoError
+        Unsupported
+        QuotaExceeded
+        ConcurrencyLimit
+        Failed
+    }
+    class Disposition {
+        <<enumeration>>
+        DirectPlay
+        ParamRemedy
+        NeedRemux
+    }
+    class MediaProfile {
+        +Container container
+        +VideoCodec videoCodec
+        +AudioCodec audioCodec
+        +int width
+        +int height
+        +double frameRate
+        +bool hasFrameRateMeta
+        +bool hasIndex
+        +bool seekable
+        +TimestampHealth timestamp
+        +bool durationKnown
+        +double durationSec
+        +bool hasAudio
+        +bool truncated
+        +Bytes fileSizeBytes
+        +string extension
+        +bool probeSucceeded
+        +toDigestString() string
+        +guessByExtension(ext, size) MediaProfile
+        +isRawEs(c) bool
+    }
+    class ProfileRules {
+        -vector~RuleEntry~ table_
+        +ProfileRules()
+        +ProfileRules(table)
+        +evaluate(profile) Disposition
+        +lookupPreset(profile, d) Result~MpvPreset~
+        +table() vector~RuleEntry~
+    }
+    class RuleEntry {
+        +string id
+        +int priority
+        +optional~Container~ container
+        +bool requireRawEs
+        +bool requireBadTimestamp
+        +bool requireNoIndex
+        +bool requireNoAudio
+        +Disposition disposition
+        +MpvPreset preset
+    }
+    class MpvPreset {
+        +string demuxer
+        +string format
+        +int framerate
+        +string fflags
+        +string masterClock
+        +string syncMode
+        +string hwdecPolicy
+    }
+    class FileFingerprint {
+        +digest(profile) ProfileDigest
+        +compute(meta, digest) Fingerprint
+        +matches(a, b) bool
+        +metaMatches(cached, now) bool
+    }
+    class FileMeta {
+        +Bytes size
+        +uint64 mtimeNs
+        +uint64 inode
+        +string path
+    }
+    class LruProxyCache {
+        -Bytes quotaBytes
+        -vector~ProxyEntry~ entries
+        -bool slotBusy
+        +findByMeta(meta, now) Result~string~
+        +find(fp, now) Result~string~
+        +upsert(entry, now)
+        +tryAcquireSlot() bool
+        +releaseSlot()
+        +planEviction(required) EvictionPlan
+        +applyEviction(plan)
+        +usedBytes() Bytes
+        +setQuota(quota)
+    }
+    class ProxyEntry {
+        +Fingerprint fingerprint
+        +FileMeta sourceMeta
+        +string proxyPath
+        +Bytes fileSizeBytes
+        +Tick lastAccessTick
+        +bool ready
+        +bool generating
+    }
+    class ProgressMapper {
+        -double toleranceSec_
+        +map(origPos, origDur, proxyDur, keyframes) ProgressMapping
+        +withinTolerance(rollback) bool
+    }
+    class RepairPolicy {
+        +decide(ctx) RepairVerdict
+    }
+    class IFfprobeRunner {
+        <<interface>>
+        +probe(req) Result~MediaProfile~
+    }
+    class FfprobeRunner {
+        +probe(req) Result~MediaProfile~
+    }
+    class IFfmpegRepairer {
+        <<interface>>
+        +repair(req) RepairResult
+    }
+    class FfmpegRepairer {
+        +repair(req) RepairResult
+    }
+    class IMpvPlayer {
+        <<interface>>
+        +initialize(winId) Result~void~
+        +play(opts) Result~void~
+        +pause()
+        +resume()
+        +stop()
+        +seek(sec, abs) Result~void~
+        +setVolume(vol)
+        +positionSec() double
+        +durationSec() double
+    }
+    class MpvPlayer {
+        +initialize(winId) Result~void~
+        +play(opts) Result~void~
+        +seek(sec, abs) Result~void~
+    }
+    class PlaybackController {
+        -Impl impl_
+        +openFile(path) Result~void~
+        +setPlaylist(paths)
+        +next()
+        +prev()
+        +play()
+        +pause()
+        +stop()
+        +seek(sec)
+        +setVolume(vol)
+    }
+    class MainWindow {
+        +openFile(path)
+        +onStatus(text)
+        +onPosition(pos)
+    }
+
+    RuleEntry "1..*" -- ProfileRules : 数据表
+    ProfileRules ..> MpvPreset : 查表产出
+    MediaProfile <.. ProfileRules : evaluate 输入
+    MediaProfile <.. FileFingerprint : digest 输入
+    FileMeta <.. FileFingerprint : compute 输入
+    ProxyEntry "1" *-- FileMeta
+    ProxyEntry "1..*" -- LruProxyCache : 索引条目
+    FileFingerprint <.. LruProxyCache : Fingerprint 键
+    MediaProfile <.. RepairPolicy : decide 输入
+    LruProxyCache <.. PlaybackController
+    ProgressMapper <.. PlaybackController
+    RepairPolicy <.. PlaybackController
+    ProfileRules <.. PlaybackController
+    IFfprobeRunner <|.. FfprobeRunner
+    IFfmpegRepairer <|.. FfmpegRepairer
+    IMpvPlayer <|.. MpvPlayer
+    PlaybackController --> IFfprobeRunner : 探测
+    PlaybackController --> IFfmpegRepairer : 后台修复
+    PlaybackController --> IMpvPlayer : 播放控制
+    MainWindow --> PlaybackController : 回调解耦

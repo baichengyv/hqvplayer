@@ -1,0 +1,23 @@
+# 构建产物
+build/
+build-*/
+*.o
+*.a
+*.so
+*.d
+
+# 代理缓存与临时产物
+.cache/
+proxy/
+*.tmp
+*.part
+
+# 银河麒麟本地依赖前缀与构建树（不入库）
+.local-deps/
+build/kylin/
+
+# 编辑器 / 系统
+*~
+.DS_Store
+.idea/
+.vscode/

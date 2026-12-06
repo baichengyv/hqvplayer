@@ -1,0 +1,62 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant W as MainWindow
+    participant C as PlaybackController
+    participant FG as FileFingerprint
+    participant L as LruProxyCache
+    participant FP as IFfprobeRunner
+    participant R as ProfileRules
+    participant RP as RepairPolicy
+    participant M as IMpvPlayer
+    participant FR as IFfmpegRepairer
+    participant PM as ProgressMapper
+
+    U->>W: 打开/拖入录像文件
+    W->>C: openFile(path)
+    C->>C: stat(path) 得到 FileMeta
+    C->>L: findByMeta(meta, now)
+    L-->>C: NotFound（首次打开）
+    C->>FP: probe(ffprobePath, path, timeoutMs)
+    FP-->>C: Result~MediaProfile~（子进程 JSON，失败则扩展名降级）
+    C->>FG: digest(profile) + compute(meta, digest)
+    FG-->>C: Fingerprint
+    C->>R: evaluate(profile)
+    R-->>C: NeedRemux
+    C->>M: play(原文件, 尽力预设) 注：立即出首帧
+    M-->>W: onStatus("播放中")
+    C->>RP: decide({NeedRemux, slotAvailable, disk, quota})
+    RP-->>C: RemuxNeeded
+    C->>L: tryAcquireSlot() / planEviction(required)
+    L-->>C: slot=true, evictionPlan
+    C->>C: 按 plan 物理删除旧代理 + applyEviction
+    C->>L: upsert({fingerprint, generating=true})
+    C->>FR: repair(后台线程, nice=10, threads=2)
+    FR-->>C: RepairResult(success, proxyPath)
+    C->>L: upsert({ready=true, fileSizeBytes})
+    C->>M: positionSec() / durationSec()
+    M-->>C: 原文件当前位置与时长
+    C->>PM: map(pos, origDur, proxyDur, keyframes)
+    PM-->>C: ProgressMapping(proxyPos, rollback, acceptable)
+    alt acceptable == true（回退 <= 3s）
+        C->>M: play(代理, 预设)
+        C->>M: seek(proxyPos, absolute)
+        M-->>W: onStatus("已切换到优化代理")
+    else acceptable == false（回退 > 3s）
+        C->>M: 保持原文件播放（不切换）
+        M-->>W: onStatus("位置偏差过大，保留原文件播放")
+    end
+    C->>L: releaseSlot()
+
+    Note over C,FP: 场景 B「再次打开同一文件」命中缓存时，跳过 FP 探测与 FR 修复，直接 M.play(proxyPath)
+
+    U->>W: 打开需重封装文件（磁盘不足场景）
+    C->>R: evaluate(profile)
+    R-->>C: NeedRemux
+    C->>M: play(原文件, 尽力预设)
+    C->>RP: decide({NeedRemux, availableDiskBytes 小})
+    RP-->>C: DegradeNoSpace
+    C->>L: planEviction(required) 尝试清理旧代理
+    L-->>C: evictionPlan（清理后仍不足）
+    C->>M: 保持原文件播放
+    M-->>W: onStatus("磁盘空间不足，已按原文件播放")

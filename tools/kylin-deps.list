@@ -1,0 +1,28 @@
+# 银河麒麟本地依赖种子包清单（设计 §2.3 / §9）
+# 格式：[阶段] 之后每行一个 apt 包名；# 开头为注释。
+# 传递依赖由 tools/kylin-common.sh 的 resolve_closure() 用 apt-cache depends BFS 自动求闭包。
+# 所有包只下载（apt-get download）并解包（dpkg-deb -x）到工作副本内，不做系统级安装。
+
+[A]
+# 阶段 A：C++ 编译器，解锁纯逻辑 12 程序 / 257 断言。
+# 期望候选：g++ 4:12.2.0-ok1k0.2
+# 闭包应含：g++-12, gcc-12, cpp-12, libstdc++-12-dev, libgcc-12-dev,
+#          libc6-dev, linux-libc-dev, binutils, libgcc-s1, libstdc++6 等
+g++
+
+[B]
+# 阶段 B：CMake 构建器，解锁 A-04 降级路径验证。
+# 期望候选：cmake 3.28.3-ok4k0.2
+# 闭包应含：cmake-data, libarchive13, libcurl*, libexpat1, libjsoncpp*, librhash*, libuv1 等
+cmake
+
+[C]
+# 阶段 C：Qt5 Widgets + libmpv，解锁 GUI 构建与窗口嵌入验证。
+# 期望候选：qtbase5-dev 5.15.19+dfsg-1kylin0k0.39 / libmpv-dev 0.32.0-4kylin6k18.6
+# 闭包应含：libqt5core5a, libqt5gui5（xcb/wayland 插件）, libqt5widgets5,
+#          libxkbcommon-x11-0, libgl1, libavcodec*/libavformat*/libavutil* 等
+qtbase5-dev
+qtbase5-dev-tools
+qt5-qmake
+libmpv-dev
+libmpv1

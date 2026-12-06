@@ -1,0 +1,66 @@
+classDiagram
+    class KylinCommon {
+        +paths: XC_ROOT, XC_DEPS_ROOT, XC_DEPS_USR, XC_ARCH_LIB
+        +log(msg)
+        +fail(msg)
+        +resolve_closure(seed_pkgs) list
+        +download_stage(stage) list
+        +unpack_all(debs)
+        +rewrite_pc_files()
+        +fix_absolute_symlinks()
+        +snapshot_baseline()
+        +check_no_system_writes()
+    }
+    class KylinEnv {
+        +source_only: bool
+        +export_isolated_paths()
+        +export_qt_platform_fallback()
+        +self_check() bool
+    }
+    class KylinBootstrap {
+        +stageA_gpp()
+        +stageB_cmake()
+        +stageC_qt_mpv()
+        +verify_stage(stage) bool
+    }
+    class KylinBuild {
+        +run_cmake_configure()
+        +run_cmake_build()
+        +copy_runtime_libs()
+    }
+    class KylinVerify {
+        +check_no_root_writes() bool
+        +check_baseline() bool
+        +run_core_tests_12_257() bool
+        +run_stability_5x() bool
+        +check_cmake_degrade() bool
+        +check_rpath_and_ldd() bool
+        +write_adaptation_notes()
+    }
+    class LocalPrefix {
+        +debs_dir
+        +usr_bin
+        +usr_include
+        +usr_lib_with_pc
+    }
+    class CMakeConfig {
+        +find_Qt5_dual_mode()
+        +find_mpv_via_pkgconfig()
+        +degrade_to_interface_targets()
+        +keep_runpath_origin()
+    }
+    class RuntimeAdapter {
+        +inject_ffprobe_ffmpeg_from_env()
+        +set_xdg_cache_dir()
+        +choose_qt_qpa_platform()
+    }
+
+    KylinEnv ..> KylinCommon : source
+    KylinBootstrap ..> KylinCommon : source
+    KylinBuild ..> KylinEnv : source
+    KylinVerify ..> KylinEnv : source
+    KylinBootstrap --> LocalPrefix : 下载解包到
+    KylinBuild --> CMakeConfig : 驱动
+    KylinBuild --> RuntimeAdapter : 由 main.cpp 承接
+    KylinVerify --> CMakeConfig : 校验降级与 RUNPATH
+    KylinVerify --> LocalPrefix : 校验工具来源

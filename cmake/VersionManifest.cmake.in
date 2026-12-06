@@ -1,0 +1,19 @@
+HQvPlayer 本地视频播放器 - 版本清单
+========================================
+产品标识      : hqvplayer
+版本          : @PROJECT_VERSION@
+C++ 标准      : C++17
+目标架构      : @CMAKE_SYSTEM_PROCESSOR@
+编译器        : @CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@
+Qt5 版本      : @Qt5_VERSION@
+libmpv 版本   : @MPV_VERSION@
+FFmpeg 版本   : @XC_FFMPEG_VERSION@
+编译选项      : @XC_FFMPEG_CONFIG@
+提交号        : @XC_SOURCE_REVISION@
+提交号来源    : @XC_SOURCE_REVISION_SOURCE@
+GPL-only 选项 : @XC_ENABLE_GPL@（必须为 OFF 方可打包）
+RUNPATH       : $ORIGIN/../lib
+生成时间      : @XC_BUILD_TIMESTAMP@
+
+授权核对提示：FFmpeg / libmpv 编译选项须保持 LGPL 兼容；
+打包前核对 --enable-gpl / --enable-nonfree 均未启用，并核对实际提交号。
