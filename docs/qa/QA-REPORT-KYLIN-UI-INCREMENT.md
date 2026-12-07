@@ -7,11 +7,11 @@
 | 报告编号 | QA-REPORT-KYLIN-UI-INCREMENT |
 | 验证人 | 严过关（Yan）· QA 工程师 |
 | 验证日期 | 2026-12-07 19:20 ~ 19:42 CST |
-| 被测提交 | `c93d02c feat: 灰蓝皮肤、目录浏览、全屏、快进快退与倍速、播放暂停合并`（本地未 push） |
+| 被测提交 | `c93d02c feat: 灰蓝皮肤、目录浏览、全屏、快进快退与倍速、播放暂停合并` + `d8f3e71 fix: 补齐灰蓝色板 hover 强调色 #9dc0ec`（本地未 push） |
 | 对照基线 | `891ae57 HQvPlayer v0.1.0: 银河麒麟 V11 移植、简洁 UI 与自包含 .deb 打包` |
 | 项目根目录 | `/home/pompeii/WorkBuddy/2026-12-05-21-59-50/xinchuang-local-player` |
-| 测试轮次 | 第 1 轮（独立验证）；未进入第 2 轮 |
-| 智能路由判定 | **Engineer**（1 项低优先级外观规格偏差需工程师修复，见 §8） |
+| 测试轮次 | **第 1 轮（发现 1 项外观偏差）→ 工程师修复 → 第 2 轮定向回归（全部通过）**，2 轮硬上限内结案 |
+| 智能路由判定 | **NoOne**（第 2 轮回归全绿，无残留 FAIL；详见 §12） |
 
 ---
 
@@ -185,7 +185,7 @@ TOTAL_CHANGED=10
 
 | # | 功能 | 判定 | 核心证据 |
 |---|---|---|---|
-| 1 | 灰蓝皮肤 | **部分满足** | 5 个配色落点齐全、旧色值零残留、圆角 12px 到位；但规格中的 hover 色 `#9dc0ec` 全仓 0 次出现（详见 §5.1） |
+| 1 | 灰蓝皮肤 | **PASS（第 2 轮）** | 第 1 轮发现 hover 色 `#9dc0ec` 缺失（记为部分满足）；工程师在 `719afca` 补齐 4 处 hover 规则后，第 2 轮实测 4 处命中、旧色值仍零残留、圆角 12px 到位，转 PASS（详见 §5.1 与 §12） |
 | 2 | 右侧目录浏览 | **PASS** | `MainWindow.cpp:71-75` QTabWidget 双页；`DirectoryBrowserWidget.cpp:58-78` 过滤代理；`:142-144` 隐藏 1~3 列；`:148-153` 三个信号槽；CMake 已编入新文件 |
 | 3 | 全屏按钮 | **PASS** | `PlayerControlBar.cpp:80` 按钮；`:134-136` 回调；`MainWindow.cpp:175-183` showFullScreen/showNormal + 文字同步；`PlayerControlBar.cpp:201-205` 文字切换 |
 | 4 | 快进快退 + 倍速 | **PASS** | `PlayerControlBar.cpp:78-79,128-133` ±10s；`:88-95,137-143` 7 档倍速；`MainWindow.cpp:162-173` 钳制；`:184-186` → `PlaybackController.cpp:421-423` → `MpvPlayer.cpp:192-199` |
@@ -387,13 +387,14 @@ no missing libs
 
 ## 8. 发现的问题清单
 
-### 问题 1（低优先级 · 外观规格偏差 · 归属 Engineer）
+### 问题 1（低优先级 · 外观规格偏差 · 归属 Engineer）—— **第 2 轮已修复关闭**
 
-- **描述**：需求色板指定 `hover #9dc0ec`，但全仓 0 处使用；hover 态实际使用 `#3d5f8a`（选中色）+ `#7aa5d8`（强调色）+ `#334d70`。
-- **证据**：`grep -rio '#9dc0ec' src/ui include/xinchuang/ui` → 0；`PlayerControlBar.cpp:42`、`MainWindow.cpp:42`、`DirectoryBrowserWidget.cpp:30`。
+- **描述**：需求色板指定 `hover #9dc0ec`，但第 1 轮时全仓 0 处使用；hover 态实际使用 `#3d5f8a`（选中色）+ `#7aa5d8`（强调色）+ `#334d70`。
+- **第 1 轮证据**：`grep -rio '#9dc0ec' src/ui include/xinchuang/ui` → 0；`PlayerControlBar.cpp:42`、`MainWindow.cpp:42`、`DirectoryBrowserWidget.cpp:30`。
 - **影响**：仅外观色值规格一致性；hover 反馈客观存在，功能可用性不受影响。
-- **建议修复**：在控制条按钮 / 树 / 标签页的 hover 规则中按规格加入 `#9dc0ec`（例如作为 hover 文字色或 hover 边框亮色），保留现有背景即可；属 1~3 行样式表调整。
-- **是否阻断功能交付**：否，但按"全部通过才 NoOne"的路由定义，需工程师确认或修复后再判 NoOne。
+- **修复**：工程师在 `719afca` 补齐 4 处 hover 规则（详见 §12），保留原有 hover 背景色。
+- **关闭证据**：第 2 轮 `grep -rn '#9dc0ec' src/ui` → 4 处命中；包内二进制含 UTF-8 `#9dc0ec`；核心回归仍 12/257。
+- **状态**：**CLOSED / PASS**，不再阻断交付。
 
 ### 观察项（非缺陷，无需修复）
 
@@ -405,12 +406,14 @@ no missing libs
 
 ## 9. 智能路由判定
 
-**判定：`Engineer`**
+> 本节记录第 1 轮判定；最终判定见 §12（第 2 轮后已变为 **NoOne**）。
 
-- 依据：六项功能中 5 项 PASS、1 项"部分满足"；唯一未完全满足项（问题 1）是**源码样式表与给定色板规格不一致**，属源码侧问题，QA 无权修改业务源码（`src/**`、`include/**` 只读），故路由工程师。
+**第 1 轮判定：`Engineer`**
+
+- 依据：第 1 轮六项功能中 5 项 PASS、1 项"部分满足"；唯一未完全满足项（问题 1）是**源码样式表与给定色板规格不一致**，属源码侧问题，QA 无权修改业务源码（`src/**`、`include/**` 只读），故路由工程师。
 - 非 `QA`：无测试代码缺陷。核心回归 12/257 实测全绿，断言与被测行为一致，无需自行修测试。
-- 非 `NoOne`：存在 1 项未完全满足的规格项，尚不能判定"全部通过"。
-- 轮次状态：**第 1 轮已完成**。待工程师确认/修复问题 1 后，进行第 2 轮定向回归（重跑 `grep` 色值 + GUI 冒烟 + 12/257 核心回归）；第 2 轮若仍有残留，按 2 轮硬上限直接以"Known Issues"结案，不进入第 3 轮。
+- 非 `NoOne`（第 1 轮时）：存在 1 项未完全满足的规格项，尚不能判定"全部通过"。
+- 轮次流转：第 1 轮完成后路由工程师 → 工程师在 `719afca` 修复 → 第 2 轮定向回归 → 全部通过，2 轮硬上限内结案，不进入第 3 轮。
 
 ---
 
@@ -428,12 +431,59 @@ no missing libs
 
 ---
 
-## 11. 结论摘要
+## 11. 结论摘要（第 1 轮，历史记录）
 
 - 独立构建：增量 RC=0；干净目录冷构建 RC=0 且日志含 `DirectoryBrowserWidget.cpp.o` —— **通过**。
 - 核心回归：**12 程序 / 257 断言 / 0 失败 / RC=0，实测达成** —— **通过**。
 - 边界核对：core / probe / repair / tests 零改动，基线 10 条全为有意修改，FakeMpvPlayer 未改 —— **通过**。
-- 六项功能：5 PASS + 1 部分满足（hover 色值 `#9dc0ec` 缺失）—— **需工程师处理 1 项**。
+- 六项功能（第 1 轮）：5 PASS + 1 部分满足（hover 色值 `#9dc0ec` 缺失）—— 当时需工程师处理 1 项。
 - setSpeed 偏差：**合理**（FakeMpvPlayer 未覆写且不可改，纯虚会破坏测试编译）。
 - GUI 冒烟与 .deb：均 RC=124 事件循环正常，包内二进制哈希与构建产物一致、含全部新功能字符串 —— **通过**。
-- 智能路由：**Engineer**。
+- 第 1 轮智能路由：**Engineer**（已按此路由并完成第 2 轮，见 §12）。
+
+---
+
+## 12. 第 2 轮定向回归（工程师修复后）—— 最终判定
+
+### 12.1 修复内容独立核对
+
+工程师提交 `d8f3e71 fix: 补齐灰蓝色板 hover 强调色 #9dc0ec`（基于 `c93d02c`）。`git show --stat HEAD` 显示涉及 `docs/qa/QA-REPORT-KYLIN-UI-INCREMENT.md`（本 QA 报告被一并提交）+ 3 个 UI 源文件；**业务源码改动仅 4 行样式表**：
+
+```text
+src/ui/DirectoryBrowserWidget.cpp:30  QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
+src/ui/MainWindow.cpp:42              QTabBar::tab:hover:!selected { background: #334d70; color: #9dc0ec; }
+src/ui/PlayerControlBar.cpp:42        QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
+src/ui/PlayerControlBar.cpp:57        QComboBox:hover { border-color: #9dc0ec; }
+```
+
+`grep -rn '#9dc0ec' src/ui` 实测 4 处命中；原 hover 背景色 `#3d5f8a` / `#334d70` 保留，仅把强调色 `#7aa5d8` 在 hover 态换为规格色 `#9dc0ec` 并补 hover 文字色，未触及任何其他色值。旧色值复查仍为零：
+
+```text
+=== old colors residual ===
+NONE
+```
+
+修复范围符合最小改动原则，未引入新色值或未授权改动。
+
+### 12.2 第 2 轮实测结果
+
+| 验证项 | 命令 / 方法 | 实测结果 | 判定 |
+|---|---|---|---|
+| 构建 | `source tools/kylin-env.sh && cmake --build build/kylin --parallel` | `R2_BUILD_RC=0`，`[100%] Built target hqvplayer` | PASS |
+| 核心回归 | `bash tools/run_core_tests.sh` | `R2_CORE_RC=0`，`测试程序通过 12 个，失败 0 个`；断言数 10+19+16+24+18+15+41+27+36+29+14+8=**257** | PASS |
+| GUI 冒烟 | `timeout 6 ... build/kylin/bin/hqvplayer` | `R2_GUI_RC=124`，事件循环正常，无崩溃；主题插件警告同 §6.1，已归因非新代码 | PASS |
+| 边界核对 | `git diff --name-only 891ae57..HEAD -- src/core src/probe src/repair tests` | 输出空；`FakeMpvPlayer.hpp` diff 空 | PASS |
+| 基线 | `wc -l` + `sha256sum -c` + 逐条与 891ae57 比对 | 两份基线各 62 行且完全一致；`sha256sum -c` 62 条全成功；逐条比对仍恰好 10 条变更（MainWindow.cpp / PlayerControlBar.cpp 条目内容已刷新，仍属这 10 条内；DirectoryBrowserWidget.cpp 原不在基线内），与 git 有意改动吻合 | PASS |
+| .deb 重打包 | 比对构建产物与包内二进制哈希 | 两者同为 `362892c0282d7a80b4a6399935e4ba1a4e8b61283620e0febfd36ca23dec6067`，均 900128 字节；`dpkg-deb -f` → hqvplayer / 0.1.0 / amd64；包内二进制含 UTF-8 `#9dc0ec` | PASS |
+
+`.deb` 时间戳 19:45:32，晚于修复后构建产物 19:43:34，确认是修复后的重新打包，非旧包复用。
+
+### 12.3 最终判定
+
+- 六项功能：**全部 PASS**（第 1 轮的唯一部分满足项已修复关闭）。
+- 核心回归：第 2 轮再次实测 **12 程序 / 257 断言 / 0 失败 / RC=0**。
+- 边界：core / probe / repair / tests 全程零改动；基线 10 条均为有意修改。
+- 问题清单：**无残留 FAIL**。观察项 O1 / O2 / O3 维持原判（非缺陷）。
+- **智能路由判定：`NoOne`**。2 轮硬上限内结案，不进入第 3 轮。
+- 任务状态：QA 任务 #2 可标记 completed；无阻断。
+- 未验证项：同 §10（真实样片相关、GUI 交互实操、系统级安装、其他架构、授权边界），原因不变，不伪造结论。
