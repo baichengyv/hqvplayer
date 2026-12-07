@@ -39,7 +39,7 @@ QTabBar::tab {
 QTabBar::tab:selected {
     background: #3d5f8a; color: #ffffff; border-color: #7aa5d8;
 }
-QTabBar::tab:hover:!selected { background: #334d70; color: #e2e9f2; }
+QTabBar::tab:hover:!selected { background: #334d70; color: #9dc0ec; }
 )";
 
 }  // namespace

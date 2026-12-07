@@ -27,7 +27,7 @@ QPushButton {
     background: #2b3444; color: #e2e9f2; border: 1px solid #3c4a5e;
     border-radius: 12px; padding: 6px 14px; font-size: 12px;
 }
-QPushButton:hover { background: #3d5f8a; border-color: #7aa5d8; }
+QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
 QPushButton:pressed { background: #334d70; }
 QTreeView {
     background: #232a36; color: #e2e9f2; border: 1px solid #3c4a5e;

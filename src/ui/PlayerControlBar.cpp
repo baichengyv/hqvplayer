@@ -39,7 +39,7 @@ QPushButton {
     background: #2b3444; color: #e2e9f2; border: 1px solid #3c4a5e;
     border-radius: 12px; padding: 6px 14px; font-size: 13px;
 }
-QPushButton:hover { background: #3d5f8a; border-color: #7aa5d8; }
+QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
 QPushButton:pressed { background: #334d70; }
 QPushButton:checked { background: #3d5f8a; color: #ffffff; border-color: #7aa5d8; }
 QSlider::groove:horizontal {
@@ -54,7 +54,7 @@ QComboBox {
     background: #2b3444; color: #e2e9f2; border: 1px solid #3c4a5e;
     border-radius: 12px; padding: 5px 10px; font-size: 12px;
 }
-QComboBox:hover { border-color: #7aa5d8; }
+QComboBox:hover { border-color: #9dc0ec; }
 QComboBox QAbstractItemView {
     background: #2b3444; color: #e2e9f2;
     selection-background-color: #3d5f8a; border: 1px solid #3c4a5e;
