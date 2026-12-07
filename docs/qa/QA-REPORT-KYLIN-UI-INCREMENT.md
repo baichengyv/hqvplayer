@@ -7,7 +7,7 @@
 | 报告编号 | QA-REPORT-KYLIN-UI-INCREMENT |
 | 验证人 | 严过关（Yan）· QA 工程师 |
 | 验证日期 | 2026-12-07 19:20 ~ 19:42 CST |
-| 被测提交 | `c93d02c feat: 灰蓝皮肤、目录浏览、全屏、快进快退与倍速、播放暂停合并` + `d8f3e71 fix: 补齐灰蓝色板 hover 强调色 #9dc0ec`（本地未 push） |
+| 被测提交 | `c93d02c feat: 灰蓝皮肤、目录浏览、全屏、快进快退与倍速、播放暂停合并` + `d8f3e71 fix: 补齐灰蓝皮肤 hover 态色值 #9dc0ec`（本地未 push；该提交原 hash 为 `719afca`，仅 amend 消息，源码 blob 未变，见 §12.1） |
 | 对照基线 | `891ae57 HQvPlayer v0.1.0: 银河麒麟 V11 移植、简洁 UI 与自包含 .deb 打包` |
 | 项目根目录 | `/home/pompeii/WorkBuddy/2026-12-05-21-59-50/xinchuang-local-player` |
 | 测试轮次 | **第 1 轮（发现 1 项外观偏差）→ 工程师修复 → 第 2 轮定向回归（全部通过）**，2 轮硬上限内结案 |
@@ -185,7 +185,7 @@ TOTAL_CHANGED=10
 
 | # | 功能 | 判定 | 核心证据 |
 |---|---|---|---|
-| 1 | 灰蓝皮肤 | **PASS（第 2 轮）** | 第 1 轮发现 hover 色 `#9dc0ec` 缺失（记为部分满足）；工程师在 `719afca` 补齐 4 处 hover 规则后，第 2 轮实测 4 处命中、旧色值仍零残留、圆角 12px 到位，转 PASS（详见 §5.1 与 §12） |
+| 1 | 灰蓝皮肤 | **PASS（第 2 轮）** | 第 1 轮发现 hover 色 `#9dc0ec` 缺失（记为部分满足）；工程师在 `d8f3e71` 补齐 4 处 hover 规则后，第 2 轮实测 4 处命中、旧色值仍零残留、圆角 12px 到位，转 PASS（详见 §5.1 与 §12） |
 | 2 | 右侧目录浏览 | **PASS** | `MainWindow.cpp:71-75` QTabWidget 双页；`DirectoryBrowserWidget.cpp:58-78` 过滤代理；`:142-144` 隐藏 1~3 列；`:148-153` 三个信号槽；CMake 已编入新文件 |
 | 3 | 全屏按钮 | **PASS** | `PlayerControlBar.cpp:80` 按钮；`:134-136` 回调；`MainWindow.cpp:175-183` showFullScreen/showNormal + 文字同步；`PlayerControlBar.cpp:201-205` 文字切换 |
 | 4 | 快进快退 + 倍速 | **PASS** | `PlayerControlBar.cpp:78-79,128-133` ±10s；`:88-95,137-143` 7 档倍速；`MainWindow.cpp:162-173` 钳制；`:184-186` → `PlaybackController.cpp:421-423` → `MpvPlayer.cpp:192-199` |
@@ -392,7 +392,7 @@ no missing libs
 - **描述**：需求色板指定 `hover #9dc0ec`，但第 1 轮时全仓 0 处使用；hover 态实际使用 `#3d5f8a`（选中色）+ `#7aa5d8`（强调色）+ `#334d70`。
 - **第 1 轮证据**：`grep -rio '#9dc0ec' src/ui include/xinchuang/ui` → 0；`PlayerControlBar.cpp:42`、`MainWindow.cpp:42`、`DirectoryBrowserWidget.cpp:30`。
 - **影响**：仅外观色值规格一致性；hover 反馈客观存在，功能可用性不受影响。
-- **修复**：工程师在 `719afca` 补齐 4 处 hover 规则（详见 §12），保留原有 hover 背景色。
+- **修复**：工程师在 `d8f3e71` 补齐 4 处 hover 规则（详见 §12），保留原有 hover 背景色。
 - **关闭证据**：第 2 轮 `grep -rn '#9dc0ec' src/ui` → 4 处命中；包内二进制含 UTF-8 `#9dc0ec`；核心回归仍 12/257。
 - **状态**：**CLOSED / PASS**，不再阻断交付。
 
@@ -413,7 +413,7 @@ no missing libs
 - 依据：第 1 轮六项功能中 5 项 PASS、1 项"部分满足"；唯一未完全满足项（问题 1）是**源码样式表与给定色板规格不一致**，属源码侧问题，QA 无权修改业务源码（`src/**`、`include/**` 只读），故路由工程师。
 - 非 `QA`：无测试代码缺陷。核心回归 12/257 实测全绿，断言与被测行为一致，无需自行修测试。
 - 非 `NoOne`（第 1 轮时）：存在 1 项未完全满足的规格项，尚不能判定"全部通过"。
-- 轮次流转：第 1 轮完成后路由工程师 → 工程师在 `719afca` 修复 → 第 2 轮定向回归 → 全部通过，2 轮硬上限内结案，不进入第 3 轮。
+- 轮次流转：第 1 轮完成后路由工程师 → 工程师在 `d8f3e71` 修复 → 第 2 轮定向回归 → 全部通过，2 轮硬上限内结案，不进入第 3 轮。
 
 ---
 
@@ -447,7 +447,9 @@ no missing libs
 
 ### 12.1 修复内容独立核对
 
-工程师提交 `d8f3e71 fix: 补齐灰蓝色板 hover 强调色 #9dc0ec`（基于 `c93d02c`）。`git show --stat HEAD` 显示涉及 `docs/qa/QA-REPORT-KYLIN-UI-INCREMENT.md`（本 QA 报告被一并提交）+ 3 个 UI 源文件；**业务源码改动仅 4 行样式表**：
+工程师最终提交 `d8f3e71 fix: 补齐灰蓝皮肤 hover 态色值 #9dc0ec`（基于 `c93d02c`）。说明：该修复最初以 `719afca` 提交，后仅 amend 提交信息改为 `d8f3e71`；QA 已逐文件比对确认两次提交的源码 blob 哈希完全一致（`PlayerControlBar.cpp` 328a38d→6a5a186、`MainWindow.cpp` 5505250→3d21a52、`DirectoryBrowserWidget.cpp` dc5c18a→b1647ed），且 `git diff d8f3e71..HEAD -- src include tests` 为空，故第 2 轮实测结论对最终提交继续有效，无需重跑。
+
+修复提交涉及 `docs/qa/QA-REPORT-KYLIN-UI-INCREMENT.md`（本 QA 报告被一并提交）+ 3 个 UI 源文件；**业务源码改动仅 4 行样式表**：
 
 ```text
 src/ui/DirectoryBrowserWidget.cpp:30  QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
