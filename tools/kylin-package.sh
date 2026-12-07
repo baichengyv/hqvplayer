@@ -14,7 +14,7 @@ if [[ ! -x "${GUI_BIN}" ]]; then
 fi
 
 PKG_NAME="hqvplayer"
-PKG_VERSION="0.2.1"
+PKG_VERSION="0.2.2"
 PKG_ROOT="${XC_ROOT}/build/package/${PKG_NAME}_${PKG_VERSION}_amd64"
 OUT_DIR="${XC_ROOT}/build/package"
 

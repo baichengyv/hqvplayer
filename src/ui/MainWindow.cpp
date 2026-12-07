@@ -13,6 +13,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QShowEvent>
+#include <QStatusBar>
 #include <QSplitter>
 #include <QString>
 #include <QStringList>
@@ -310,8 +311,8 @@ void MainWindow::wireCallbacks() {
             }
             controller_->seek(target);
         },
-        // 全屏切换：进入时隐藏右侧列表，控制条短暂显示后自动隐藏，
-        // 鼠标移到屏幕底边可随时唤出；退出时恢复列表与控制条。
+        // 全屏切换：进入时隐藏右侧列表与底部状态栏，控制条短暂显示后自动隐藏，
+        // 鼠标移到屏幕底边可随时唤出；退出时恢复列表、状态栏与控制条。
         [this]() {
             if (isFullScreen()) {
                 showNormal();
@@ -321,12 +322,18 @@ void MainWindow::wireCallbacks() {
                 controlBar_->show();
                 controlBar_->raise();
                 rightTabs_->setVisible(listVisible_);
+                if (statusBar() != nullptr) {
+                    statusBar()->show();
+                }
                 QTimer::singleShot(
                     0, this, [this]() { positionCenterOpenButton(); });
             } else {
                 showFullScreen();
                 controlBar_->setFullscreenState(true);
                 rightTabs_->hide();
+                if (statusBar() != nullptr) {
+                    statusBar()->hide();
+                }
                 controlBar_->show();
                 controlBar_->raise();
                 fullscreenMouseTimer_->start();
