@@ -1,6 +1,7 @@
 #include "xinchuang/ui/MainWindow.hpp"
 
 #include <QApplication>
+#include <QCursor>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
@@ -8,8 +9,10 @@
 #include <QMetaObject>
 #include <QMouseEvent>
 #include <QProcess>
+#include <QPoint>
 #include <QPushButton>
 #include <QSettings>
+#include <QShowEvent>
 #include <QSplitter>
 #include <QString>
 #include <QStringList>
@@ -116,8 +119,33 @@ MainWindow::MainWindow(
     controlBarHideTimer_ = new QTimer(this);
     controlBarHideTimer_->setSingleShot(true);
     connect(controlBarHideTimer_, &QTimer::timeout, this, [this]() {
-        if (isFullScreen()) {
-            controlBar_->hide();
+        if (!isFullScreen()) {
+            return;
+        }
+        // 鼠标仍停留在底边时不要隐藏，否则会出现"唤出后马上消失"。
+        const QPoint local = mapFromGlobal(QCursor::pos());
+        if (local.y() >= height() - kFullscreenBottomZone) {
+            controlBarHideTimer_->start(kControlBarHideMs);
+            return;
+        }
+        controlBar_->hide();
+    });
+
+    // mpv 使用原生 X11 子窗口，可能吞掉 Qt 的 MouseMove 事件。
+    // 用定时器主动轮询鼠标位置，保证全屏下控制条始终能靠底边唤出。
+    fullscreenMouseTimer_ = new QTimer(this);
+    fullscreenMouseTimer_->setInterval(150);
+    connect(fullscreenMouseTimer_, &QTimer::timeout, this, [this]() {
+        if (!isFullScreen()) {
+            return;
+        }
+        const QPoint local = mapFromGlobal(QCursor::pos());
+        if (local.y() >= height() - kFullscreenBottomZone) {
+            if (!controlBar_->isVisible()) {
+                controlBar_->show();
+                controlBar_->raise();
+            }
+            controlBarHideTimer_->start(kControlBarHideMs);
         }
     });
 
@@ -130,7 +158,10 @@ MainWindow::MainWindow(
     resize(1180, 680);
     positionCenterOpenButton();
 
-    // 全屏鼠标跟踪：安装到 qApp 以捕获视频子控件上的移动事件。
+    // 监听视频区尺寸变化，确保中央按钮在任意布局状态下都能重新居中。
+    if (surface_ != nullptr) {
+        surface_->installEventFilter(this);
+    }
     qApp->installEventFilter(this);
     setMouseTracking(true);
     centralWidget_->setMouseTracking(true);
@@ -148,7 +179,14 @@ MainWindow::~MainWindow() {
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
-    positionCenterOpenButton();
+    // 布局在事件回调之后才激活，延迟一帧读取 surface 的真实几何。
+    QTimer::singleShot(0, this, [this]() { positionCenterOpenButton(); });
+}
+
+void MainWindow::showEvent(QShowEvent* event) {
+    QMainWindow::showEvent(event);
+    // 首次显示时 splitter 才真正布局完成，延迟定位中央按钮。
+    QTimer::singleShot(0, this, [this]() { positionCenterOpenButton(); });
 }
 
 void MainWindow::positionCenterOpenButton() {
@@ -165,14 +203,20 @@ void MainWindow::positionCenterOpenButton() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == qApp && event->type() == QEvent::MouseMove && isFullScreen()) {
+    // 视频区自身尺寸变化（splitter 拖动 / 进入退出全屏）后重新居中按钮。
+    if (watched == surface_ && event->type() == QEvent::Resize) {
+        QTimer::singleShot(0, this, [this]() { positionCenterOpenButton(); });
+    }
+    // 注意：安装在 qApp 上的过滤器，watched 是实际接收事件的对象，不是 qApp。
+    // 这里不再判断 watched == qApp，作为定时器轮询的补充即时响应鼠标移动。
+    if (event->type() == QEvent::MouseMove && isFullScreen()) {
         auto* mouseEvent = static_cast<QMouseEvent*>(event);
         const QPoint local = mapFromGlobal(mouseEvent->globalPos());
         if (local.y() >= height() - kFullscreenBottomZone) {
-            controlBar_->show();
-            controlBar_->raise();
-            controlBarHideTimer_->start(kControlBarHideMs);
-        } else {
+            if (!controlBar_->isVisible()) {
+                controlBar_->show();
+                controlBar_->raise();
+            }
             controlBarHideTimer_->start(kControlBarHideMs);
         }
     }
@@ -266,21 +310,29 @@ void MainWindow::wireCallbacks() {
             }
             controller_->seek(target);
         },
-        // 全屏切换：进入时隐藏右侧列表并隐藏控制条（底边移入显示）；
-        // 退出时恢复列表与控制条。
+        // 全屏切换：进入时隐藏右侧列表，控制条短暂显示后自动隐藏，
+        // 鼠标移到屏幕底边可随时唤出；退出时恢复列表与控制条。
         [this]() {
             if (isFullScreen()) {
                 showNormal();
-                controlBar_->setFullscreenState(false);
+                fullscreenMouseTimer_->stop();
                 controlBarHideTimer_->stop();
+                controlBar_->setFullscreenState(false);
                 controlBar_->show();
+                controlBar_->raise();
                 rightTabs_->setVisible(listVisible_);
+                QTimer::singleShot(
+                    0, this, [this]() { positionCenterOpenButton(); });
             } else {
                 showFullScreen();
                 controlBar_->setFullscreenState(true);
                 rightTabs_->hide();
-                controlBar_->hide();
+                controlBar_->show();
+                controlBar_->raise();
+                fullscreenMouseTimer_->start();
                 controlBarHideTimer_->start(kControlBarHideMs);
+                QTimer::singleShot(
+                    0, this, [this]() { positionCenterOpenButton(); });
             }
         },
         [this](double speed) {

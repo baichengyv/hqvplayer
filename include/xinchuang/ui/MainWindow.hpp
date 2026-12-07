@@ -8,6 +8,7 @@
 class QEvent;
 class QPushButton;
 class QResizeEvent;
+class QShowEvent;
 class QSplitter;
 class QTabWidget;
 class QTimer;
@@ -43,7 +44,9 @@ public:
 protected:
     // 视频区中央按钮随窗口/分隔条变化重新居中。
     void resizeEvent(QResizeEvent* event) override;
-    // 全屏时监听鼠标移动：移到底边显示控制条，静止后自动隐藏。
+    // 首次显示时布局才完成，需要延迟一帧再定位中央按钮。
+    void showEvent(QShowEvent* event) override;
+    // 监听视频区尺寸变化以重新居中；鼠标移动作为全屏唤出的补充。
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -65,6 +68,7 @@ private:
     PlayerControlBar* controlBar_{nullptr};
     StatusBar* statusBarWidget_{nullptr};
     QTimer* controlBarHideTimer_{nullptr};
+    QTimer* fullscreenMouseTimer_{nullptr};
     std::unique_ptr<xc::app::PlaybackController> controller_;
     double durationSec_{0.0};
     bool playing_{false};

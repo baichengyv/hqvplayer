@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(xinchuang_local_player VERSION 0.2.0 LANGUAGES CXX)
+project(xinchuang_local_player VERSION 0.2.1 LANGUAGES CXX)
 
 # ===== 强制 C++17 =====
 set(CMAKE_CXX_STANDARD 17)

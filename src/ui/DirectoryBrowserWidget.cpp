@@ -12,6 +12,7 @@
 #include <QSortFilterProxyModel>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <Qt>
@@ -54,11 +55,25 @@ bool isVideoFile(const QFileInfo& info) {
     return kSuffixes.contains(info.suffix().toLower());
 }
 
-// 只保留目录与视频文件；目录永远可见，便于逐层翻找。
+// 只保留目录与视频文件。注意两点（银河麒麟 Qt 5.15 实测）：
+//   1) QDir::Readable 会把根目录下大量目录过滤掉，因此源文件模型不加该标志；
+//   2) setNameFilters(false) 会连目录一起隐藏，因此改用本代理；
+//   3) 必须重写 hasChildren，否则 QTreeView 不给目录显示可展开箭头。
 class VideoFilterProxyModel : public QSortFilterProxyModel {
 public:
     explicit VideoFilterProxyModel(QObject* parent = nullptr)
         : QSortFilterProxyModel(parent) {}
+
+    bool hasChildren(const QModelIndex& parent = QModelIndex()) const override {
+        if (parent.isValid()) {
+            auto* fsModel = qobject_cast<QFileSystemModel*>(sourceModel());
+            const QModelIndex sourceIndex = mapToSource(parent);
+            if (fsModel != nullptr && fsModel->fileInfo(sourceIndex).isDir()) {
+                return true;
+            }
+        }
+        return QSortFilterProxyModel::hasChildren(parent);
+    }
 
 protected:
     bool filterAcceptsRow(int sourceRow,
@@ -121,9 +136,9 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     rootLayout->addLayout(buttonLayout);
 
     model_ = new QFileSystemModel(this);
-    model_->setFilter(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot |
-                      QDir::Readable);
-    // 浏览范围设为系统根目录，用户可逐层翻看整机所有文件夹（不再局限于家目录）。
+    // 不启用 QDir::Readable：银河麒麟上该标志会过滤掉根目录下绝大多数目录。
+    model_->setFilter(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot);
+    // 浏览范围设为系统根目录，用户可逐层翻看整机所有文件夹。
     const QString root = QDir::rootPath();
     model_->setRootPath(root);
 
@@ -132,7 +147,6 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
 
     tree_ = new QTreeView(this);
     tree_->setModel(proxy_);
-    tree_->setRootIndex(proxy_->mapFromSource(model_->index(root)));
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setSortingEnabled(true);
@@ -145,6 +159,25 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     }
     tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     rootLayout->addWidget(tree_, 1);
+
+    // QFileSystemModel 异步加载根目录，索引未就绪时设置根节点会得到空节点，
+    // 表现为"看不到目录"。立即尝试一次，并在根目录加载完成后再确保设置成功。
+    auto applyRoot = [this, root]() {
+        const QModelIndex rootIndex =
+            proxy_->mapFromSource(model_->index(root));
+        if (!rootIndex.isValid()) {
+            return;
+        }
+        tree_->setRootIndex(rootIndex);
+        tree_->expand(rootIndex);
+    };
+    QTimer::singleShot(0, this, [applyRoot]() { applyRoot(); });
+    connect(model_, &QFileSystemModel::directoryLoaded, this,
+            [this, applyRoot](const QString& path) {
+                if (path == QDir::rootPath()) {
+                    applyRoot();
+                }
+            });
 
     connect(tree_, &QTreeView::doubleClicked, this,
             [this](const QModelIndex& index) { onTreeDoubleClicked(index); });
@@ -177,6 +210,9 @@ QString DirectoryBrowserWidget::selectedPath() const {
 }
 
 void DirectoryBrowserWidget::onTreeDoubleClicked(const QModelIndex& index) {
+    if (!index.isValid()) {
+        return;
+    }
     const QModelIndex sourceIndex = proxy_->mapToSource(index);
     if (!sourceIndex.isValid()) {
         return;
@@ -204,8 +240,8 @@ void DirectoryBrowserWidget::addSelectedToPlaylist() {
 void DirectoryBrowserWidget::cdUp() {
     QString current = selectedPath();
     if (current.isEmpty()) {
-        const QModelIndex root = tree_->rootIndex();
-        const QModelIndex sourceRoot = proxy_->mapToSource(root);
+        const QModelIndex rootIndex = tree_->rootIndex();
+        const QModelIndex sourceRoot = proxy_->mapToSource(rootIndex);
         current = sourceRoot.isValid() ? model_->filePath(sourceRoot)
                                        : model_->rootPath();
     }
@@ -214,8 +250,8 @@ void DirectoryBrowserWidget::cdUp() {
         return;
     }
     const QString parent = dir.absolutePath();
-    model_->setRootPath(parent);
-    const QModelIndex parentIndex = proxy_->mapFromSource(model_->index(parent));
+    const QModelIndex parentIndex =
+        proxy_->mapFromSource(model_->index(parent));
     tree_->setRootIndex(parentIndex);
     tree_->expand(parentIndex);
     tree_->scrollTo(parentIndex);
