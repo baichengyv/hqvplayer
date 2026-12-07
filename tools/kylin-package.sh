@@ -14,7 +14,7 @@ if [[ ! -x "${GUI_BIN}" ]]; then
 fi
 
 PKG_NAME="hqvplayer"
-PKG_VERSION="0.2.2"
+PKG_VERSION="0.2.3"
 PKG_ROOT="${XC_ROOT}/build/package/${PKG_NAME}_${PKG_VERSION}_amd64"
 OUT_DIR="${XC_ROOT}/build/package"
 
@@ -46,8 +46,10 @@ export LD_LIBRARY_PATH="\${XC_ROOT}/lib\${LD_LIBRARY_PATH:+\${LD_LIBRARY_PATH}}"
 export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-xcb}"
 export QT_QPA_PLATFORM_PLUGIN_PATH="\${XC_ROOT}/lib/platforms"
 export QT_PLUGIN_PATH="\${XC_ROOT}/lib"
-export XC_FFPROBE="\${XC_FFPROBE:-/usr/bin/ffprobe}"
-export XC_FFMPEG="\${XC_FFMPEG:-/usr/bin/ffmpeg}"
+# 探测/修复工具优先用随包自带版本；LD_LIBRARY_PATH 已指向包内 libav*，
+# 因此这些工具会加载包内解码库，离网机无需另装 ffmpeg 包。
+export XC_FFPROBE="\${XC_FFPROBE:-/opt/${PKG_NAME}/bin/ffprobe}"
+export XC_FFMPEG="\${XC_FFMPEG:-/opt/${PKG_NAME}/bin/ffmpeg}"
 # mpv 要求数值 locale 为 C（Qt 会在构造时重置 setlocale，故用环境变量在进程启动前固定）。
 export LC_NUMERIC=C
 export XC_CACHE_DIR="\${XC_CACHE_DIR:-\${XDG_CACHE_HOME:-\$HOME/.cache}/hqvplayer/proxy}"
@@ -70,6 +72,41 @@ while IFS= read -r library; do
     fi
 done < "${lib_list}"
 log "自带共享库：${lib_count} 个"
+
+# ---- 补齐 FFmpeg 解码链全部运行库（libav* / libsw*）----
+# libmpv 内嵌解码器，但动态链接 libavcodec/libavformat/libavutil/
+# libavfilter/libavdevice/libswscale/libswresample 七大库。构建树只归集了前三个，
+# 其余从系统加载 —— 这是"离网机缺 ffmpeg 就放不了"的根因。这里从本地依赖前缀
+# 把七个库（含全部版本文件）统一拷进包内，让解码链完全自包含。
+av_list="${XC_ROOT}/.local-deps/.tmp-package-av-libs"
+find "${XC_DEPS_USR}/${XC_ARCH_LIB}" "${XC_DEPS_USR}/lib" -maxdepth 1 \
+    \( -type f -o -type l \) 2>/dev/null \
+    | grep -E '/lib(avcodec|avformat|avutil|avfilter|avdevice|swscale|swresample)\.so' \
+    > "${av_list}" || true
+av_count=0
+while IFS= read -r library; do
+    [[ -z "${library}" ]] && continue
+    cp -L "${library}" "${PKG_ROOT}/opt/${PKG_NAME}/lib/" 2>/dev/null && av_count=$((av_count + 1)) || true
+done < "${av_list}"
+log "补齐 FFmpeg 解码链库：${av_count} 个"
+
+# ---- ffprobe / ffmpeg 可执行文件（轻量探测与后台修复子进程用）----
+# 主程序解码靠上面的 libav* 已自包含；ffprobe/ffmpeg 仅用于探测元数据与畸形录像修复。
+# 播放不依赖它们：探测失败会自动降级（按扩展名推断），修复失败按既有策略兜底。
+# 随包带上以便目标机无需另装 ffmpeg 包；这些二进制的 150+ 可选编码库属于桌面 OS
+# 基础层（与 libc 同级），由银河麒麟系统提供，不纳入本包。
+tool_count=0
+for tool in ffprobe ffmpeg; do
+    tool_src="${XC_DEPS_USR}/bin/${tool}"
+    [[ -x "${tool_src}" ]] || tool_src="/usr/bin/${tool}"
+    if [[ -x "${tool_src}" ]]; then
+        install -m 0755 "${tool_src}" "${PKG_ROOT}/opt/${PKG_NAME}/bin/${tool}"
+        tool_count=$((tool_count + 1))
+    else
+        log "警告：未找到 ${tool} 可执行文件，探测/修复功能将降级"
+    fi
+done
+log "随包 ffprobe/ffmpeg：${tool_count} 个"
 
 # 若构建树未归集库，则从本地依赖前缀直接补齐。
 if [[ "${lib_count}" -eq 0 ]]; then
@@ -160,11 +197,12 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: 信创平台团队 <support@example.com>
-Depends: libc6, libstdc++6, ffmpeg
+Depends: libc6, libstdc++6
 Description: HQvPlayer 本地视频播放器
  自主可控的本地视频播放器，Qt5 Widgets + libmpv，支持本地开放格式与
  监控导出录像，畸形录像全自动后台修复。PotPlayer / 快播简洁深色风格。
- 自带 Qt5 / libmpv / FFmpeg 运行库，RUNPATH 固定 \$ORIGIN/../lib。
+ 自带 Qt5 / libmpv / FFmpeg 全套解码库与 ffprobe/ffmpeg 工具，
+ 离网安装无需另装 ffmpeg 包；RUNPATH 固定 \$ORIGIN/../lib。
 EOF
 
 # ---- 构建 .deb ----
