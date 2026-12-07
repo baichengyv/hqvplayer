@@ -414,6 +414,12 @@ void PlaybackController::play() { impl_->player->resume(); }
 void PlaybackController::pause() { impl_->player->pause(); }
 void PlaybackController::stop() { impl_->player->stop(); }
 void PlaybackController::seek(double sec) { impl_->player->seek(sec, true); }
+double PlaybackController::positionSec() const {
+    return impl_->player->positionSec();
+}
 void PlaybackController::setVolume(int vol) { impl_->player->setVolume(vol); }
+void PlaybackController::setSpeed(double speed) {
+    impl_->player->setSpeed(speed);
+}
 
 }  // namespace xc::app

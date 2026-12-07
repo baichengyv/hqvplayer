@@ -108,7 +108,12 @@ target_link_libraries(xc_app PUBLIC xc_core xc_probe xc_repair xc_player Threads
 
 # ===== UI（唯一 Qt 依赖区） =====
 if(Qt5_FOUND)
-    file(GLOB XC_UI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.cpp")
+    file(GLOB XC_UI_SOURCES CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.cpp")
+    # 显式列出新增文件，保证即使 CMake 缓存未重跑 configure 也能收录。
+    list(APPEND XC_UI_SOURCES
+         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/DirectoryBrowserWidget.cpp")
+    list(REMOVE_DUPLICATES XC_UI_SOURCES)
     add_library(xc_ui STATIC ${XC_UI_SOURCES})
     target_include_directories(xc_ui PUBLIC "${XC_INCLUDE_DIR}")
     target_link_libraries(xc_ui PUBLIC Qt5::Widgets)

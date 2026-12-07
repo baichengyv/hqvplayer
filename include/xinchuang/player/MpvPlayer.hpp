@@ -25,6 +25,8 @@ public:
     virtual void stop() = 0;
     virtual xc::core::Result<void> seek(double sec, bool absolute) = 0;
     virtual void setVolume(int vol) = 0;
+    // 倍速控制。提供默认空实现以兼容不关心倍速的播放器桩（tests 禁止改动）。
+    virtual void setSpeed(double speed) { (void)speed; }
     virtual double positionSec() const = 0;
     virtual double durationSec() const = 0;
     virtual void setEndCallback(std::function<void()> cb) = 0;
@@ -43,6 +45,7 @@ public:
     void stop() override;
     xc::core::Result<void> seek(double sec, bool absolute) override;
     void setVolume(int vol) override;
+    void setSpeed(double speed) override;
     double positionSec() const override;
     double durationSec() const override;
     void setEndCallback(std::function<void()> cb) override;

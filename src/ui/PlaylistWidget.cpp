@@ -18,10 +18,11 @@ PlaylistWidget::PlaylistWidget(QWidget* parent) : QListWidget(parent) {
     setAcceptDrops(true);
     setSelectionMode(QAbstractItemView::ExtendedSelection);
     setStyleSheet(QString::fromUtf8(
-        "QListWidget { background: #202024; color: #d0d0d8; border: 0; "
-        "font-size: 12px; alternate-background-color: #242429; }"
-        "QListWidget::item { padding: 6px 8px; border-bottom: 1px solid #2b2b31; }"
-        "QListWidget::item:selected { background: #3a6fd8; color: #ffffff; }"));
+        "QListWidget { background: #232a36; color: #e2e9f2; border: 1px solid #3c4a5e; "
+        "border-radius: 12px; font-size: 12px; alternate-background-color: #2b3444; }"
+        "QListWidget::item { padding: 6px 8px; border-radius: 8px; "
+        "border-bottom: 1px solid #3c4a5e; }"
+        "QListWidget::item:selected { background: #3d5f8a; color: #ffffff; }"));
     setAlternatingRowColors(true);
     connect(this, &QListWidget::itemDoubleClicked, this,
             [this](QListWidgetItem* item) {

@@ -54,7 +54,11 @@ public:
     void pause();
     void stop();
     void seek(double sec);
+    // 当前播放位置（秒），供相对快进/快退计算。
+    double positionSec() const;
     void setVolume(int vol);
+    // 播放倍速（1.0 为正常速度）。
+    void setSpeed(double speed);
 
 private:
     struct Impl;

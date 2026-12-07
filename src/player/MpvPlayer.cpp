@@ -189,6 +189,15 @@ void MpvPlayer::setVolume(int vol) {
     mpv_set_property(impl_->handle, "volume", MPV_FORMAT_INT64, &value);
 }
 
+void MpvPlayer::setSpeed(double speed) {
+    if (impl_->handle == nullptr) {
+        return;
+    }
+    // mpv 1.107 的 mpv_set_property 第 4 参为 void*，需非常量左值。
+    double value = speed < 0.0 ? 0.0 : speed;
+    mpv_set_property(impl_->handle, "speed", MPV_FORMAT_DOUBLE, &value);
+}
+
 double MpvPlayer::positionSec() const {
     double value = 0.0;
     if (impl_->handle != nullptr) {
