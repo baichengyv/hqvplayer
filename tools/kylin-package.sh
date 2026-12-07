@@ -14,7 +14,7 @@ if [[ ! -x "${GUI_BIN}" ]]; then
 fi
 
 PKG_NAME="hqvplayer"
-PKG_VERSION="0.1.0"
+PKG_VERSION="0.2.0"
 PKG_ROOT="${XC_ROOT}/build/package/${PKG_NAME}_${PKG_VERSION}_amd64"
 OUT_DIR="${XC_ROOT}/build/package"
 
@@ -138,6 +138,19 @@ cat > "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps/${PKG_NAME}.svg" <<'EOF
   <polygon points="25,18 48,32 25,46" fill="#5a90ff"/>
 </svg>
 EOF
+
+# ---- DEBIAN/postinst：刷新桌面数据库，让 MIME 关联在「打开方式」中可见 ----
+# 默认播放器本身由应用首次启动时的问答框引导设置（用户会话内 xdg-mime），
+# 此处只做无副作用的桌面入口注册，不代替用户设默认。
+cat > "${PKG_ROOT}/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+exit 0
+EOF
+chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
 
 # ---- DEBIAN/control ----
 cat > "${PKG_ROOT}/DEBIAN/control" <<EOF

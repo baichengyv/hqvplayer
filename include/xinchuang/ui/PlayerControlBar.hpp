@@ -11,8 +11,9 @@ class QSlider;
 
 namespace xc::ui {
 
-// 简洁控制条（PotPlayer / 快播风格）：打开、播放/暂停切换、停止、相对跳转、
-// 进度、音量、倍速、全屏。所有操作通过回调解耦，UI 不持有播放器实现。
+// 简洁控制条（PotPlayer / 快播风格）：快退、播放/暂停切换、快进、停止、
+// 进度、音量、倍速、全屏、列表收放。所有操作通过回调解耦，UI 不持有播放器实现。
+// 注意：打开视频入口已移至视频区中央大按钮，控制条不再放置打开按钮。
 class PlayerControlBar : public QWidget {
 public:
     explicit PlayerControlBar(QWidget* parent = nullptr);
@@ -34,22 +35,24 @@ public:
                       VoidCallback onFullscreen,
                       std::function<void(double)> onSpeed);
 
-    // 用户点击「打开」时回调，由 MainWindow 弹出文件对话框。
-    void setOpenFileCallback(VoidCallback onOpenFile);
+    // 右侧列表收放按钮回调。
+    void setToggleListCallback(VoidCallback onToggleList);
 
     void updatePosition(double positionSec, double durationSec);
     // 播放 / 暂停合并按钮的文字与选中态同步。
     void setPlayingState(bool playing);
     // 全屏按钮文字同步。
     void setFullscreenState(bool fullscreen);
+    // 列表按钮文字同步：arg 为当前列表是否可见。
+    void setListVisibleState(bool visible);
 
 private:
-    QPushButton* openButton_{nullptr};
     QPushButton* playPauseButton_{nullptr};
     QPushButton* stopButton_{nullptr};
     QPushButton* rewindButton_{nullptr};
     QPushButton* forwardButton_{nullptr};
     QPushButton* fullscreenButton_{nullptr};
+    QPushButton* listButton_{nullptr};
     QSlider* seekSlider_{nullptr};
     QSlider* volumeSlider_{nullptr};
     QComboBox* speedCombo_{nullptr};
@@ -58,8 +61,8 @@ private:
     bool playing_{false};
     VoidCallback onTogglePlayPause_;
     VoidCallback onStop_;
-    VoidCallback onOpenFile_;
     VoidCallback onFullscreen_;
+    VoidCallback onToggleList_;
     std::function<void(double)> onSeek_;
     std::function<void(int)> onVolume_;
     std::function<void(double)> onSeekBy_;

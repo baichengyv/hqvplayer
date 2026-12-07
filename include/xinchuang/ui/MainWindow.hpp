@@ -5,8 +5,12 @@
 #include <memory>
 #include <string>
 
+class QEvent;
+class QPushButton;
+class QResizeEvent;
 class QSplitter;
 class QTabWidget;
+class QTimer;
 class QWidget;
 
 namespace xc::app {
@@ -21,7 +25,7 @@ class PlayerControlBar;
 class StatusBar;
 class VideoSurface;
 
-// 主窗口：视频区 + 控制条 + 右侧（播放列表 / 文件浏览）+ 状态栏。
+// 主窗口：视频区（含中央打开按钮）+ 控制条 + 右侧（播放列表 / 文件浏览）+ 状态栏。
 // 仅通过回调与编排层通信，不持有播放内核实现。
 class MainWindow : public QMainWindow {
 public:
@@ -36,23 +40,35 @@ public:
     void onPosition(double seconds);
     void onDuration(double seconds);
 
+protected:
+    // 视频区中央按钮随窗口/分隔条变化重新居中。
+    void resizeEvent(QResizeEvent* event) override;
+    // 全屏时监听鼠标移动：移到底边显示控制条，静止后自动隐藏。
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void wireCallbacks();
     void openFilesDialog();
     void activateFile(const QString& path);
     void setPlaying(bool playing);
+    void toggleRightList();
+    void positionCenterOpenButton();
+    void maybeAskDefaultPlayer();
 
     QWidget* centralWidget_{nullptr};
     QSplitter* splitter_{nullptr};
     VideoSurface* surface_{nullptr};
+    QPushButton* centerOpenButton_{nullptr};
     QTabWidget* rightTabs_{nullptr};
     PlaylistWidget* playlistWidget_{nullptr};
     DirectoryBrowserWidget* directoryBrowser_{nullptr};
     PlayerControlBar* controlBar_{nullptr};
     StatusBar* statusBarWidget_{nullptr};
+    QTimer* controlBarHideTimer_{nullptr};
     std::unique_ptr<xc::app::PlaybackController> controller_;
     double durationSec_{0.0};
     bool playing_{false};
+    bool listVisible_{true};
 };
 
 }  // namespace xc::ui

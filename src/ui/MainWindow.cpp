@@ -1,15 +1,26 @@
 #include "xinchuang/ui/MainWindow.hpp"
 
+#include <QApplication>
+#include <QEvent>
+#include <QFile>
 #include <QFileDialog>
+#include <QMessageBox>
 #include <QMetaObject>
+#include <QMouseEvent>
+#include <QProcess>
+#include <QPushButton>
+#include <QSettings>
 #include <QSplitter>
 #include <QString>
 #include <QStringList>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
+#include <QWidget>
 #include <Qt>
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 #include "xinchuang/core/Types.hpp"  // Result<void> 完整定义（PlaybackController 接口返回）。
@@ -40,7 +51,19 @@ QTabBar::tab:selected {
     background: #3d5f8a; color: #ffffff; border-color: #7aa5d8;
 }
 QTabBar::tab:hover:!selected { background: #334d70; color: #9dc0ec; }
+QPushButton#centerOpenButton {
+    background: #3d5f8a; color: #ffffff; border: 1px solid #7aa5d8;
+    border-radius: 24px; padding: 10px 26px; font-size: 15px;
+}
+QPushButton#centerOpenButton:hover {
+    background: #4a72a8; border-color: #9dc0ec; color: #ffffff;
+}
 )";
+
+// 全屏时鼠标移到屏幕底边多少像素内显示控制条。
+constexpr int kFullscreenBottomZone = 90;
+// 控制条自动隐藏延时（毫秒）。
+constexpr int kControlBarHideMs = 2600;
 
 }  // namespace
 
@@ -57,12 +80,17 @@ MainWindow::MainWindow(
 
     splitter_ = new QSplitter(Qt::Horizontal, centralWidget_);
 
-    // 左侧：视频渲染区 + 控制条。
+    // 左侧：视频渲染区 + 中央打开按钮 + 控制条。
     auto* leftPane = new QWidget(splitter_);
     auto* leftLayout = new QVBoxLayout(leftPane);
     leftLayout->setContentsMargins(0, 0, 0, 0);
     leftLayout->setSpacing(0);
     surface_ = new VideoSurface(leftPane);
+    // 中央大按钮作为 surface 的兄弟控件覆盖其上，避免被 mpv 渲染窗口遮挡。
+    centerOpenButton_ = new QPushButton(QString::fromUtf8("＋  打开视频"), leftPane);
+    centerOpenButton_->setObjectName(QStringLiteral("centerOpenButton"));
+    centerOpenButton_->setToolTip(QString::fromUtf8("打开本地视频文件"));
+    centerOpenButton_->setCursor(Qt::PointingHandCursor);
     controlBar_ = new PlayerControlBar(leftPane);
     leftLayout->addWidget(surface_, 1);
     leftLayout->addWidget(controlBar_);
@@ -85,6 +113,14 @@ MainWindow::MainWindow(
     statusBarWidget_ = new StatusBar(this);
     setStatusBar(statusBarWidget_);
 
+    controlBarHideTimer_ = new QTimer(this);
+    controlBarHideTimer_->setSingleShot(true);
+    connect(controlBarHideTimer_, &QTimer::timeout, this, [this]() {
+        if (isFullScreen()) {
+            controlBar_->hide();
+        }
+    });
+
     wireCallbacks();
     if (controller_ != nullptr) {
         controller_->attachVideoWindow(
@@ -92,13 +128,70 @@ MainWindow::MainWindow(
     }
     setWindowTitle(QString::fromUtf8("HQvPlayer"));
     resize(1180, 680);
+    positionCenterOpenButton();
+
+    // 全屏鼠标跟踪：安装到 qApp 以捕获视频子控件上的移动事件。
+    qApp->installEventFilter(this);
+    setMouseTracking(true);
+    centralWidget_->setMouseTracking(true);
+    surface_->setMouseTracking(true);
+
+    // 安装完成后首次启动询问是否设为默认播放器（延迟到事件循环，避免阻塞首帧）。
+    QTimer::singleShot(0, this, [this]() { maybeAskDefaultPlayer(); });
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() {
+    if (qApp != nullptr) {
+        qApp->removeEventFilter(this);
+    }
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    QMainWindow::resizeEvent(event);
+    positionCenterOpenButton();
+}
+
+void MainWindow::positionCenterOpenButton() {
+    if (centerOpenButton_ == nullptr || surface_ == nullptr) {
+        return;
+    }
+    // surface 与按钮同为 leftPane 子控件，用 surface 在 leftPane 中的几何中心定位。
+    const QRect surfaceRect = surface_->geometry();
+    const QSize buttonSize = centerOpenButton_->sizeHint();
+    const int x = surfaceRect.left() + (surfaceRect.width() - buttonSize.width()) / 2;
+    const int y = surfaceRect.top() + (surfaceRect.height() - buttonSize.height()) / 2;
+    centerOpenButton_->setGeometry(x, y, buttonSize.width(), buttonSize.height());
+    centerOpenButton_->raise();
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == qApp && event->type() == QEvent::MouseMove && isFullScreen()) {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        const QPoint local = mapFromGlobal(mouseEvent->globalPos());
+        if (local.y() >= height() - kFullscreenBottomZone) {
+            controlBar_->show();
+            controlBar_->raise();
+            controlBarHideTimer_->start(kControlBarHideMs);
+        } else {
+            controlBarHideTimer_->start(kControlBarHideMs);
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
 
 void MainWindow::setPlaying(bool playing) {
     playing_ = playing;
     controlBar_->setPlayingState(playing);
+    // 开始播放后隐藏中央打开按钮，停止/播放结束时恢复。
+    if (centerOpenButton_ != nullptr) {
+        centerOpenButton_->setVisible(!playing);
+    }
+}
+
+void MainWindow::toggleRightList() {
+    listVisible_ = !listVisible_;
+    rightTabs_->setVisible(listVisible_);
+    controlBar_->setListVisibleState(listVisible_);
 }
 
 void MainWindow::activateFile(const QString& path) {
@@ -131,7 +224,9 @@ void MainWindow::wireCallbacks() {
     };
     controller_->setCallbacks(callbacks);
 
-    controlBar_->setOpenFileCallback([this]() { openFilesDialog(); });
+    connect(centerOpenButton_, &QPushButton::clicked, this,
+            [this]() { openFilesDialog(); });
+    controlBar_->setToggleListCallback([this]() { toggleRightList(); });
     controlBar_->setCallbacks(
         // 播放 / 暂停合并按钮：按 MainWindow 当前状态切换。
         [this]() {
@@ -171,14 +266,21 @@ void MainWindow::wireCallbacks() {
             }
             controller_->seek(target);
         },
-        // 全屏切换：控制条保持在视频下方，不做悬浮覆盖。
+        // 全屏切换：进入时隐藏右侧列表并隐藏控制条（底边移入显示）；
+        // 退出时恢复列表与控制条。
         [this]() {
             if (isFullScreen()) {
                 showNormal();
                 controlBar_->setFullscreenState(false);
+                controlBarHideTimer_->stop();
+                controlBar_->show();
+                rightTabs_->setVisible(listVisible_);
             } else {
                 showFullScreen();
                 controlBar_->setFullscreenState(true);
+                rightTabs_->hide();
+                controlBar_->hide();
+                controlBarHideTimer_->start(kControlBarHideMs);
             }
         },
         [this](double speed) {
@@ -248,6 +350,46 @@ void MainWindow::onDuration(double seconds) {
             controlBar_->updatePosition(0.0, seconds);
         },
         Qt::QueuedConnection);
+}
+
+void MainWindow::maybeAskDefaultPlayer() {
+    // QA / 自动化冒烟可用 XC_SKIP_DEFAULT_PROMPT=1 跳过模态对话框。
+    if (std::getenv("XC_SKIP_DEFAULT_PROMPT") != nullptr) {
+        return;
+    }
+    // 仅对已安装场景（存在桌面入口）提示；开发构建不打扰。
+    const QString desktopEntry =
+        QStringLiteral("/usr/share/applications/hqvplayer.desktop");
+    if (!QFile::exists(desktopEntry)) {
+        return;
+    }
+    QSettings settings(QStringLiteral("hqvplayer"), QStringLiteral("hqvplayer"));
+    if (settings.value(QStringLiteral("defaultPlayerPrompted"), false).toBool()) {
+        return;
+    }
+    settings.setValue(QStringLiteral("defaultPlayerPrompted"), true);
+
+    const int answer = QMessageBox::question(
+        this, QString::fromUtf8("设为默认播放器"),
+        QString::fromUtf8(
+            "是否将 HQvPlayer 设为系统默认视频播放器？\n\n"
+            "选择“是”将把常见视频格式关联到 HQvPlayer；之后可在系统设置中更改。"),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+
+    const QStringList mimeTypes = {
+        QStringLiteral("video/mp4"), QStringLiteral("video/x-matroska"),
+        QStringLiteral("video/x-msvideo"), QStringLiteral("video/quicktime"),
+        QStringLiteral("video/mpeg"), QStringLiteral("video/x-flv"),
+        QStringLiteral("video/webm")};
+    for (const QString& mime : mimeTypes) {
+        QProcess::execute(QStringLiteral("xdg-mime"),
+                          {QStringLiteral("default"),
+                           QStringLiteral("hqvplayer.desktop"), mime});
+    }
+    statusBarWidget_->showStatus(QString::fromUtf8("已尝试设为默认视频播放器"));
 }
 
 }  // namespace xc::ui

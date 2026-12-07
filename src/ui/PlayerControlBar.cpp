@@ -1,6 +1,8 @@
 #include "xinchuang/ui/PlayerControlBar.hpp"
 
+#include <QAbstractItemView>
 #include <QComboBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -33,6 +35,8 @@ QString formatSeconds(double seconds) {
 }
 
 // 灰蓝色主题：深灰蓝底 + 明亮蓝灰点缀，整体圆润。
+// playPauseButton 用 #playPauseButton 选择器做成圆形，stopButton 做成正方形。
+// 倍速下拉的白边来自弹出视图的原生 QFrame 边框，下面用 NoFrame + 同色背景消除。
 const char* kControlStyle = R"(
 QWidget { background: #232a36; }
 QPushButton {
@@ -42,6 +46,19 @@ QPushButton {
 QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
 QPushButton:pressed { background: #334d70; }
 QPushButton:checked { background: #3d5f8a; color: #ffffff; border-color: #7aa5d8; }
+QPushButton#playPauseButton {
+    min-width: 44px; max-width: 44px; min-height: 44px; max-height: 44px;
+    border-radius: 22px; padding: 0; font-size: 16px;
+    background: #3d5f8a; color: #ffffff; border: 1px solid #7aa5d8;
+}
+QPushButton#playPauseButton:hover { background: #4a72a8; border-color: #9dc0ec; }
+QPushButton#stopButton {
+    min-width: 38px; max-width: 38px; min-height: 38px; max-height: 38px;
+    border-radius: 0px; padding: 0; font-size: 13px;
+}
+QPushButton#rewindButton, QPushButton#forwardButton {
+    min-width: 52px; font-size: 14px;
+}
 QSlider::groove:horizontal {
     height: 6px; background: #3c4a5e; border-radius: 3px;
 }
@@ -55,11 +72,15 @@ QComboBox {
     border-radius: 12px; padding: 5px 10px; font-size: 12px;
 }
 QComboBox:hover { border-color: #9dc0ec; }
+QComboBox::drop-down { border: 0px; width: 18px; }
 QComboBox QAbstractItemView {
     background: #2b3444; color: #e2e9f2;
-    selection-background-color: #3d5f8a; border: 1px solid #3c4a5e;
-    border-radius: 12px;
+    selection-background-color: #3d5f8a;
+    border: 1px solid #3c4a5e; border-radius: 12px;
+    outline: 0px; padding: 4px 0px; margin: 0px;
 }
+QComboBox QAbstractItemView::item { min-height: 24px; padding: 3px 12px; }
+QComboBox QAbstractItemView::item:hover { background: #3d5f8a; color: #ffffff; }
 QLabel { color: #9fb0c6; font-size: 12px; }
 )";
 
@@ -71,13 +92,19 @@ PlayerControlBar::PlayerControlBar(QWidget* parent) : QWidget(parent) {
     layout->setContentsMargins(12, 8, 12, 8);
     layout->setSpacing(8);
 
-    openButton_ = new QPushButton(QStringLiteral("打开"), this);
-    playPauseButton_ = new QPushButton(QStringLiteral("▶ 播放"), this);
+    // 布局：快退 | 播放/暂停（圆形）| 快进 | 停止（正方形）| 时间 | 进度 | 倍速 | 音量 | 全屏 | 列表
+    // 打开视频入口已移到视频区中央大按钮，控制条不再有打开按钮。
+    rewindButton_ = new QPushButton(QStringLiteral("◀◀"), this);
+    rewindButton_->setObjectName(QStringLiteral("rewindButton"));
+    playPauseButton_ = new QPushButton(QStringLiteral("▶"), this);
+    playPauseButton_->setObjectName(QStringLiteral("playPauseButton"));
     playPauseButton_->setCheckable(true);
-    stopButton_ = new QPushButton(QStringLiteral("■ 停止"), this);
-    rewindButton_ = new QPushButton(QStringLiteral("« 10s"), this);
-    forwardButton_ = new QPushButton(QStringLiteral("10s »"), this);
+    forwardButton_ = new QPushButton(QStringLiteral("▶▶"), this);
+    forwardButton_->setObjectName(QStringLiteral("forwardButton"));
+    stopButton_ = new QPushButton(QStringLiteral("■"), this);
+    stopButton_->setObjectName(QStringLiteral("stopButton"));
     fullscreenButton_ = new QPushButton(QStringLiteral("⛶ 全屏"), this);
+    listButton_ = new QPushButton(QStringLiteral("☰ 列表"), this);
     seekSlider_ = new QSlider(Qt::Horizontal, this);
     seekSlider_->setRange(0, 1000);
     volumeSlider_ = new QSlider(Qt::Horizontal, this);
@@ -93,32 +120,36 @@ PlayerControlBar::PlayerControlBar(QWidget* parent) : QWidget(parent) {
     speedCombo_->addItem(QStringLiteral("8X"), QVariant(8.0));
     speedCombo_->addItem(QStringLiteral("16X"), QVariant(16.0));
     speedCombo_->setCurrentIndex(0);
+    // 消除倍速下拉展开时的白边：去掉弹出视图原生边框，背景与面板一致。
+    if (speedCombo_->view() != nullptr) {
+        speedCombo_->view()->setFrameShape(QFrame::NoFrame);
+        speedCombo_->view()->setStyleSheet(QString::fromUtf8(
+            "background:#2b3444; color:#e2e9f2; border:0px; "
+            "selection-background-color:#3d5f8a; outline:0px;"));
+    }
     timeLabel_ = new QLabel(QStringLiteral("00:00 / 00:00"), this);
     timeLabel_->setMinimumWidth(110);
 
-    openButton_->setToolTip(QStringLiteral("打开本地视频文件"));
     playPauseButton_->setToolTip(QStringLiteral("播放 / 暂停切换"));
     stopButton_->setToolTip(QStringLiteral("停止"));
     rewindButton_->setToolTip(QStringLiteral("快退 10 秒"));
     forwardButton_->setToolTip(QStringLiteral("快进 10 秒"));
     fullscreenButton_->setToolTip(QStringLiteral("全屏 / 退出全屏"));
+    listButton_->setToolTip(QStringLiteral("收起 / 展开右侧列表"));
     speedCombo_->setToolTip(QStringLiteral("播放倍速"));
     volumeSlider_->setToolTip(QStringLiteral("音量"));
 
-    layout->addWidget(openButton_);
-    layout->addWidget(playPauseButton_);
-    layout->addWidget(stopButton_);
     layout->addWidget(rewindButton_);
+    layout->addWidget(playPauseButton_);
     layout->addWidget(forwardButton_);
+    layout->addWidget(stopButton_);
     layout->addWidget(timeLabel_);
     layout->addWidget(seekSlider_, 1);
     layout->addWidget(speedCombo_);
     layout->addWidget(volumeSlider_);
     layout->addWidget(fullscreenButton_);
+    layout->addWidget(listButton_);
 
-    connect(openButton_, &QPushButton::clicked, this, [this]() {
-        if (onOpenFile_) onOpenFile_();
-    });
     connect(playPauseButton_, &QPushButton::clicked, this, [this]() {
         if (onTogglePlayPause_) onTogglePlayPause_();
     });
@@ -133,6 +164,9 @@ PlayerControlBar::PlayerControlBar(QWidget* parent) : QWidget(parent) {
     });
     connect(fullscreenButton_, &QPushButton::clicked, this, [this]() {
         if (onFullscreen_) onFullscreen_();
+    });
+    connect(listButton_, &QPushButton::clicked, this, [this]() {
+        if (onToggleList_) onToggleList_();
     });
     connect(speedCombo_,
             static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
@@ -173,8 +207,8 @@ void PlayerControlBar::setCallbacks(VoidCallback onTogglePlayPause,
     onSpeed_ = std::move(onSpeed);
 }
 
-void PlayerControlBar::setOpenFileCallback(VoidCallback onOpenFile) {
-    onOpenFile_ = std::move(onOpenFile);
+void PlayerControlBar::setToggleListCallback(VoidCallback onToggleList) {
+    onToggleList_ = std::move(onToggleList);
 }
 
 void PlayerControlBar::updatePosition(double positionSec, double durationSec) {
@@ -194,14 +228,19 @@ void PlayerControlBar::updatePosition(double positionSec, double durationSec) {
 void PlayerControlBar::setPlayingState(bool playing) {
     playing_ = playing;
     playPauseButton_->setChecked(playing);
-    playPauseButton_->setText(playing ? QStringLiteral("❚❚ 暂停")
-                                      : QStringLiteral("▶ 播放"));
+    playPauseButton_->setText(playing ? QStringLiteral("❚❚")
+                                      : QStringLiteral("▶"));
 }
 
 void PlayerControlBar::setFullscreenState(bool fullscreen) {
     fullscreenButton_->setText(fullscreen ? QStringLiteral("⛶ 退出全屏")
                                           : QStringLiteral("⛶ 全屏"));
     fullscreenButton_->setChecked(fullscreen);
+}
+
+void PlayerControlBar::setListVisibleState(bool visible) {
+    listButton_->setText(visible ? QStringLiteral("☰ 列表")
+                                 : QStringLiteral("☰ 显示列表"));
 }
 
 }  // namespace xc::ui

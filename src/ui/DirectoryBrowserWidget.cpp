@@ -123,15 +123,16 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     model_ = new QFileSystemModel(this);
     model_->setFilter(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot |
                       QDir::Readable);
-    const QString home = QDir::homePath();
-    model_->setRootPath(home);
+    // 浏览范围设为系统根目录，用户可逐层翻看整机所有文件夹（不再局限于家目录）。
+    const QString root = QDir::rootPath();
+    model_->setRootPath(root);
 
     proxy_ = new VideoFilterProxyModel(this);
     proxy_->setSourceModel(model_);
 
     tree_ = new QTreeView(this);
     tree_->setModel(proxy_);
-    tree_->setRootIndex(proxy_->mapFromSource(model_->index(home)));
+    tree_->setRootIndex(proxy_->mapFromSource(model_->index(root)));
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setSortingEnabled(true);

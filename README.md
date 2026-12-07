@@ -53,7 +53,7 @@ bash tools/kylin-verify.sh
 ## 安装
 
 ```bash
-sudo dpkg -i hqvplayer_0.1.0_amd64.deb
+sudo dpkg -i hqvplayer_0.2.0_amd64.deb
 hqvplayer                      # 命令行启动，或在应用菜单点 HQvPlayer
 ```
 
