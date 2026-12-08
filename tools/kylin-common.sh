@@ -12,10 +12,11 @@ fi
 
 # ===== 单一路径锚点（设计 §2.1 / §10.1） =====
 XC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-XC_DEPS_ROOT="${XC_ROOT}/.local-deps/root"
+# 允许 compat227 等独立构建前缀通过环境覆盖；默认路径与历史行为完全一致。
+XC_DEPS_ROOT="${XC_DEPS_ROOT:-${XC_ROOT}/.local-deps/root}"
 XC_DEPS_USR="${XC_DEPS_ROOT}/usr"
 XC_DEBS_DIR="${XC_ROOT}/.local-deps/debs"
-XC_BUILD_DIR="${XC_ROOT}/build/kylin"
+XC_BUILD_DIR="${XC_BUILD_DIR:-${XC_ROOT}/build/kylin}"
 XC_BOOTSTRAP_LOG="${XC_ROOT}/.local-deps/bootstrap.log"
 
 # multiarch 目录由 dpkg 架构推导，避免把 x86_64-linux-gnu 硬编码进各脚本。

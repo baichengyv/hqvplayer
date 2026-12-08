@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(xinchuang_local_player VERSION 0.2.3 LANGUAGES CXX)
+project(xinchuang_local_player VERSION 0.2.4 LANGUAGES CXX)
 
 # ===== 强制 C++17 =====
 set(CMAKE_CXX_STANDARD 17)
@@ -117,6 +117,13 @@ if(Qt5_FOUND)
     add_library(xc_ui STATIC ${XC_UI_SOURCES})
     target_include_directories(xc_ui PUBLIC "${XC_INCLUDE_DIR}")
     target_link_libraries(xc_ui PUBLIC Qt5::Widgets)
+    # V10 SP1 兼容构建专用：Qt 5.9 缺少 Qt 5.10 的 functor invokeMethod 重载，
+    # 仅对使用该重载的 MainWindow.cpp 注入构建环境回移头；默认构建不受影响。
+    if(DEFINED ENV{XC_COMPAT227_SHIM_HEADER} AND EXISTS "$ENV{XC_COMPAT227_SHIM_HEADER}")
+        set_source_files_properties(
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/MainWindow.cpp"
+            PROPERTIES COMPILE_OPTIONS "-include;$ENV{XC_COMPAT227_SHIM_HEADER}")
+    endif()
 else()
     # 缺少 Qt5 时仅保留接口目标，不编译 src/ui，保证纯逻辑可独立构建。
     add_library(xc_ui INTERFACE)

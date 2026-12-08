@@ -33,7 +33,8 @@ if(NOT _xc_qt5_precheck_ok)
 endif()
 
 if(_xc_qt5_precheck_ok)
-    find_package(Qt5 5.12 COMPONENTS Core Gui Widgets QUIET)
+    # 5.9 为 Ubuntu 18.04 / 银河麒麟 V10 SP1 自带 Qt 版本；5.15 等高版本仍是向下兼容的超集。
+find_package(Qt5 5.9 COMPONENTS Core Gui Widgets QUIET)
 endif()
 if(Qt5_FOUND)
     message(STATUS "[deps] 找到 Qt5 ${Qt5_VERSION}")

@@ -15,5 +15,6 @@ GPL-only 选项 : @XC_ENABLE_GPL@（必须为 OFF 方可打包）
 RUNPATH       : $ORIGIN/../lib
 生成时间      : @XC_BUILD_TIMESTAMP@
 
-授权核对提示：FFmpeg / libmpv 编译选项须保持 LGPL 兼容；
-打包前核对 --enable-gpl / --enable-nonfree 均未启用，并核对实际提交号。
+授权核对提示：上方「GPL-only 选项」仅针对 app 自身编译选项；
+随包预编译第三方库（FFmpeg / libmpv）的许可以其实际 configuration 为准，须单独核对。
+打包前核对随包库的 --enable-gpl / --enable-nonfree 实际取值，并核对实际提交号。
