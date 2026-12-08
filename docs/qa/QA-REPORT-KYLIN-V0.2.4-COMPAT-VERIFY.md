@@ -348,7 +348,7 @@ timeout 8 env LD_LIBRARY_PATH="$LP" QT_QPA_PLATFORM=minimal \
 
 ---
 
-## 附录 A：增量重包后的聚焦复核（2026-12-08 20:40）
+## 附录 A：重包后聚焦回归（2026-12-08 20:40）
 
 > 正文 §0–§11 描述的是**初版包**（sha256 `943810d7…ed4af477`，44,795,028 字节）。
 > team-lead 批准文案修正后，工程师产出**新包**并覆盖了同一路径。本附录记录对新包的独立复核；正文原文保留不改动，便于追溯两个产物版本。**正文 §9.1 描述的问题已由本次修正关闭。**
@@ -395,7 +395,9 @@ GPL-only 选项 : OFF（必须为 OFF 方可打包）
 
 ### A.4 「仅文本变化、ELF 零变化」的独立佐证
 
-初版包被覆盖、无法直接做前后 ELF hash diff。改从**未被重跑的构建输出目录**取证：
+工程师补交了采集文件 `.local-deps/compat227/.elf-hashes-before.txt` / `.elf-hashes-after.txt`。QA 独立核对：两文件各 **104 行**，`diff` 退出码 **0**、输出 0 字节；采样 `hqvplayer` = `58c9860e…b1f95`、`libqxcb.so` = `ba95dcb6…c0ce4b`，与当前包内文件重新 `sha256sum` 一致。
+
+另从**未被重跑的构建输出目录**做第二路取证（不依赖工程师采集脚本）：
 
 ```
 主程序 sha256（新包 vs build/kylin-compat227/bin/hqvplayer）：
