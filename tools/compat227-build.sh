@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 银河麒麟 V10 SP1 兼容构建/打包：用 Ubuntu 18.04(glibc 2.27) 工具链与运行库
-# 从同一份源码重新构建 hqvplayer，产出只依赖 GLIBC <= 2.27 的 0.2.4 包。
+# 从同一份源码重新构建 hqvplayer，产出只依赖 GLIBC <= 2.27 的兼容包（版本号由打包脚本决定）。
 # 全程非 root；V11 本机 cmake 仅作为构建驱动，不被打进包。
 set -euo pipefail
 
@@ -153,7 +153,7 @@ for _iter in 1 2 3 4 5; do
 done
 
 # ---- 打包：复用权威打包脚本，仅通过路径锚点环境切换依赖前缀/构建目录 ----
-printf '[compat227] 开始打包 0.2.4\n'
+printf '[compat227] 开始打包（版本由 kylin-package.sh 决定）\n'
 export XC_DEPS_ROOT="${COMPAT_ROOT}"
 export XC_BUILD_DIR="${BUILD_DIR}"
 bash "${XC_ROOT}/tools/kylin-package.sh"

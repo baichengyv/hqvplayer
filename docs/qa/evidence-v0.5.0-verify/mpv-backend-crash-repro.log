@@ -1,0 +1,46 @@
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+Qt: Session management error: Could not open network socket
+[player] è§†é¢‘åç«¯ï¼šmpvï¼ˆvo=openglï¼Œéœ€å¯ç”¨ GLï¼‰
+warning: queue 0x748f1c26fef0 destroyed while proxies still attached:
+  wl_display#1 still attached
+MESA: error: ZINK: failed to choose pdev
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:33 2026
+
+libEGL warning: egl: failed to create dri2 screen
+MESA: error: ZINK: failed to choose pdev
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+
+äAt<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+<-------- Process name: hqvplayer. Logging ended at: Wed Dec  9 22:00:35 2026
+
+glx: failed to create drisw screen
+libEGL warning: DRI3: Screen seems not DRI3 capable
+libEGL warning: DRI3: Failed to initialize
+The X11 connection broke: Unsupported extension used (code 2)
+XIO:  fatal IO error 22 (æ— æ•ˆçš„å‚æ•°) on X server ":0"
+      after 17 requests (17 known processed) with 0 events remaining.
+QObject::~QObject: Timers cannot be stopped from another thread

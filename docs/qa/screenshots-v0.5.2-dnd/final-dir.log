@@ -1,0 +1,24 @@
+[probe] stage=start
+[probe] stage=qapp-ready
+[probe] stage=config-ready ffmpeg=/tmp/dnd052e/opt/hqvplayer/bin/ffmpeg ffprobe=/tmp/dnd052e/opt/hqvplayer/bin/ffprobe cache=/tmp/hqvplayer-dnd-probe-cache
+[probe] stage=controller-ready
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[probe] stage=window-ready
+[probe] stage=window-shown
+[probe] 控件定位成功：videoSurface=0x611686428940 playlistWidget=0x6116864c24a0
+[ui] 拖放进入：可播放 1 个（非本地 0，不支持 0，目录 1）
+[probe] DragEnter accepted=1 dropAction=1
+[probe] DragMove accepted=1 dropHint=1
+[probe] Drop accepted=1 dropHintAfter=0
+[probe] dropStatusText=已加入 1 个媒体文件，正在播放：clip.mp4（目录仅列出本层媒体文件）
+[ui] 软件解码启动（尺寸就绪）：/tmp/dnd-media/dir1/clip.mp4 640x360 @25fps，起始 0s
+[ui] 软件解码启动（尺寸就绪）：/tmp/hqvplayer-dnd-probe-cache/4f365402f1758771.mp4 640x360 @25fps，起始 0.31386s
+[probe] playlistCount=1
+[probe] dropAccepted=1
+[probe] hasFrame=1
+[probe] hasActiveMedia=1
+[probe] activeMediaPath=/tmp/hqvplayer-dnd-probe-cache/4f365402f1758771.mp4
+[probe] decoderError=
+[probe] dropHint=0
+[probe] statusText=已切换到优化代理
+[probe] exit=0

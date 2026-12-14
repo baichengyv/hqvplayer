@@ -1,0 +1,13 @@
+=== start 2026-12-09 21:36:46.909764127 media=/home/pompeii/桌面/NVR_ch1_main_20261209000000_20261209000059.dav backend=software secs=32 ===
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+Qt: Session management error: Could not open network socket
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/.cache/hqvplayer/proxy/dav/22b2733875400f84.mkv 1280x960 @25fps，起始 0.0241375s
+WINID=0x02000004
+0x02000004  0 40   80   1240 700         N/A HQvPlayer
+shot t=6
+shot t=8
+shot t=8
+EXIT_CODE=124
+=== end 2026-12-09 21:37:18 ===

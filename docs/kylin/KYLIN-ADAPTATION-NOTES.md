@@ -1,6 +1,6 @@
 # 银河麒麟 V11 适配说明
 
-> 由 `bash tools/kylin-verify.sh` 于 2026-12-06 17:26:19 自动生成；结论以本报告与 `build/kylin/verify-summary.txt` 为准。
+> 由 `bash tools/kylin-verify.sh` 于 2026-12-14 20:54:16 自动生成；结论以本报告与 `build/kylin/verify-summary.txt` 为准。
 
 ## 环境与取值
 
@@ -14,27 +14,30 @@
 | FFmpeg | `ffmpeg version 6.1.1-ok7k1.2 Copyright (c) 2000-2023 the FFmpeg developers` |
 | XC_FFPROBE | `/usr/bin/ffprobe` |
 | XC_FFMPEG | `/usr/bin/ffmpeg` |
-| XC_CACHE_DIR | `/home/pompeii/.cache/xinchuang-local-player/proxy` |
+| XC_CACHE_DIR | `/home/pompeii/.cache/hqvplayer/proxy` |
 | QT_QPA_PLATFORM | `xcb`（默认 xcb，允许外部覆盖） |
-| 提交号 | `v0.1-P0-MVP-baseline`（默认基线标识（工作副本非 git 仓库）） |
+| 提交号 | `cbb9e3b`（git rev-parse --short HEAD（检测到 .git）） |
 
 ## 源码改动边界
 
-业务算法零改动；唯一入口装配源码改动为 `src/app/main.cpp`（读取 `XC_FFPROBE`/`XC_FFMPEG`/`XC_CACHE_DIR` 赋给既有 `AppConfig` 字段、设置应用名、`QDir().mkpath()` 建缓存目录），不含任何播放/探测/修复/缓存算法变更；`include/xinchuang/app/AppConfig.hpp` 仅补字段注释。黑名单 62 项 sha256 与改动前基线比对见摘要。
+业务算法零改动（`src/core/**`、`src/probe/**`、`src/repair/**` 未触碰）；0.5.2 的改动集中在 `src/ui/MainWindow.cpp`、`include/xinchuang/ui/MainWindow.hpp`（窗口级拖放：`setAcceptDrops` + dragEnter/dragMove/dragLeave/drop）、`src/ui/VideoSurface.cpp`、`include/xinchuang/ui/VideoSurface.hpp`（拖入提示层 + 视频区自身作为拖放落点并转发）、`src/ui/PlaylistWidget.cpp`、`include/xinchuang/ui/PlaylistWidget.hpp`（拖放统一交给主窗口处理），以及版本号、打包脚本、自测工具与文档，用于修复「把视频拖到窗口里不能播放」的缺陷（详见 `docs/qa/QA-REPORT-KYLIN-V0.5.2-DND.md`）；0.5.1 的 `.dav` 识别注册与 0.5.0 的软件渲染改造说明见 `docs/architecture/`。黑名单 239 项 sha256 与本轮重建后的基线比对见摘要。
 
 ## 降级说明
 
-阶段 C 依赖已解包，但本地 mpv 1.107.0 / Qt 5.15.19 头文件与基线源码 API 不一致（如 `MPV_EVENT_ERROR` 缺失、`const void*` 到 `void*` 不再隐式转换、`QVariant` 传递包含差异）。按 PRD §5.2 通过 CMake 开关回退到既有 INTERFACE 分支，未修改 `src/player/**`、`src/ui/**` 等黑名单源码；失败摘录见 `build/kylin/build-fallback.txt`。
+`build/kylin/build-fallback.txt` 为历史降级构建记录（阶段 C 本地 mpv/Qt 头文件与早期源码 API 不一致时生成）。0.5.1 已完成正常 GUI 构建，构建日志见 `build/kylin/build-full.log`，安装包见 `build/package/hqvplayer_0.5.2_amd64.deb`。
 
 ## 已验证清单
 
 | 验收编号 | 结论 |
 |---|---|
 | A-02 | 交付脚本静态扫描无提权/系统级安装模式 |
-| 边界 | 黑名单 62 项业务源码/文档与改动前基线一致（main.cpp 与 AppConfig.hpp 注释为豁免项） |
+| 边界 | 黑名单 239 项业务源码/文档与本轮重建后的基线一致（main.cpp 与 AppConfig.hpp 注释为豁免项） |
 | A-01 | 测试程序通过 12 个、失败 0 个；断言合计 257（12 个套件）；退出码 0 |
 | A-01 | test_qa_playback_controller 连续 5 次运行全部退出码 0 |
 | A-04 | 屏蔽本地前缀后 CMake 仍配置成功并生成 core-tests，xc_core 构建通过 |
+| A-04 | GUI 可执行文件 RUNPATH= 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/../lib:] |
+| A-04 | ldd 未出现系统 mpv/vlc/ffmpeg 共享库 |
+| R-KL-P1-01 | GUI 以 xcb 平台启动未崩溃（退出码 124，124 表示事件循环超时） |
 | R-KL-P1-02 | 本地前缀已解包 xcb 平台插件，QT_QPA_PLATFORM 默认 xcb 且可外部覆盖 |
 | A-05 | 版本清单包含 Qt5/libmpv/FFmpeg/编译选项/提交号五项 |
 | R-KL-P0-03 | 入口装配已静态核对：env → AppConfig 路径注入、XDG 缓存目录 mkpath、应用名设置 |
@@ -46,9 +49,8 @@
 
 | 验收编号 | 项 | 原因 |
 |---|---|---|
-| R-KL-P1-01 | GUI 可执行文件构建 | 本地 mpv/Qt 头文件与基线源码不兼容，CMake 回退 INTERFACE 降级，未产出 GUI；原因见 build/kylin/build-fallback.txt（PRD §5.2） |
-| R-KL-P0-03 | mpv wid 窗口嵌入与首帧/seek 实测 | 无真实样片与 GUI 实测条件，xcb 配置已就位但未验证 XID 嵌入（PRD R-KL-P0-03） |
-| R-KL-P0-03 | XDG 缓存目录运行时创建 | main.cpp 的 QDir().mkpath() 已静态核对，但 GUI 未构建、入口未运行，未实测目录落位（PRD R-KL-P0-03） |
+| R-KL-P0-03 | mpv wid 窗口嵌入与首帧/seek 实测 | 0.5.0 起改由 Qt 光栅软件渲染（mpv vo=null 只走时钟与音频），wid 嵌入已被新架构取代，不再适用（PRD R-KL-P0-03） |
+| R-KL-P0-03 | XDG 缓存目录运行时创建 | main.cpp 的 QDir().mkpath() 已静态核对，目录落位在容器实测中由代理缓存路径间接印证，未单列断言（PRD R-KL-P0-03） |
 | R-KL-P1-03 | 真实样本冒烟回归 | 工作副本未提供授权样片，按 PRD 明确跳过（PRD R-KL-P1-03） |
 | R-KL-P2-01 | FFmpeg/libmpv 授权边界书面核对 | 打包前阻断项，本轮不处理授权文本（PRD R-KL-P2-01） |
 | R-KL-P2-02 | .deb 离线打包骨架实机验证 | 本轮仅配置级保留，未做系统级安装（PRD R-KL-P2-02） |

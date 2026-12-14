@@ -1,0 +1,31 @@
+%% HQvPlayer 0.6.0 UI 改版 · 时序图 2/4：拖动标题栏（Qt 5.9 无 startSystemMove 的手算路径）
+%% 对应文档：docs/architecture/UI-REDESIGN-0.6.0.md §6.2 / §3.3
+%% 实测结论：Qt 5.9.5 头文件内不存在 QWindow::startSystemMove / startSystemResize，
+%%          只能用「记录按下时全局偏移 + MouseMove 里 move()」实现。
+
+sequenceDiagram
+    participant U as 用户
+    participant TB as TitleBar
+    participant APP as qApp 事件分发
+    participant F as FramelessWindow
+    participant WM as X11 (ukui/kare)
+
+    U->>TB: 在标题栏空白处按下左键
+    TB->>TB: m_pressGlobal = event->globalPos()
+    TB->>F: dragRequested(globalPos)
+    F->>F: dragOffset_ = globalPos - frameGeometry().topLeft()
+    F->>F: pressPending_ = true（3px 阈值内不移动）
+
+    loop 每次 MouseMove（qApp eventFilter 统一收到）
+        U->>APP: MouseMove(globalPos)
+        APP->>F: eventFilter(watched, event)
+        F->>F: 白名单判定：watched 是按钮/滑块或有 xcNoDrag → 放行
+        F->>F: |Δ| > 3 → dragging_ = true
+        F->>WM: move(globalPos - dragOffset_)
+        WM-->>U: 窗口位置更新
+    end
+
+    U->>APP: MouseRelease
+    APP->>F: eventFilter()
+    F->>F: dragging_ = false；吞掉随后可能到达的 clicked
+    note over F,TB: 双击标题栏：TitleBar::mouseDoubleClickEvent → F.toggleMaximize()

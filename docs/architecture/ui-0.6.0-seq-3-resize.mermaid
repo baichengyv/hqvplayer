@@ -1,0 +1,38 @@
+%% HQvPlayer 0.6.0 UI 改版 · 时序图 3/4：边缘/四角缩放（ukui 原生子窗口下的正确拦截点）
+%% 对应文档：docs/architecture/UI-REDESIGN-0.6.0.md §6.3 / §3.3
+%% 为什么必须挂在 qApp 的 eventFilter：ukui 平台主题下控件可能是独立原生 X 窗口，
+%% 窗口底边正好被 ControlBar 覆盖，只重写 FramelessWindow::mousePressEvent 会永远拉不动底边。
+
+sequenceDiagram
+    participant U as 用户
+    participant APP as qApp 事件分发
+    participant F as FramelessWindow
+    participant CH as 子控件(ControlBar / SidePanel / VideoSurface)
+    participant WM as X11 (ukui/kare)
+
+    U->>APP: 在窗口底边 6px 内 MouseButtonPress
+    APP->>F: eventFilter(watched = CH, event)  （先于子控件收到）
+    F->>F: edgeAt(mapFromGlobal(g)) = Bottom
+    alt watched 命中白名单（QAbstractButton / QSlider / xcNoDrag）
+        F-->>APP: return false（放行给子控件，避免点按钮拖窗）
+    else 空白区域
+        F->>F: beginResize(Bottom, g)
+        F->>F: resizeStartRect_ = geometry(); resizeStartGlobal_ = g
+        F-->>APP: return true（吞掉，子控件收不到）
+    end
+
+    loop MouseMove
+        U->>APP: MouseMove(g)
+        APP->>F: eventFilter()
+        F->>F: h = max(400, resizeStartRect_.height() + (g.y - g0.y))
+        F->>WM: setGeometry(x, y, w, h)
+        F->>F: applyShape()（圆角 mask 随尺寸重算）
+        F-->>APP: return true
+    end
+
+    U->>APP: MouseRelease
+    APP->>F: eventFilter()
+    F->>F: endResize(); 恢复光标为 ArrowCursor
+    F-->>APP: return true
+
+    note over F,CH: 悬停阶段：在边缘带内对 watched->setCursor(SizeVer/Hor/FDiag/BDiag)，<br/>离开时只恢复自己改过的那一个控件，避免污染其它控件光标。

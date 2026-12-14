@@ -1,0 +1,30 @@
+killed 0 HQvPlayer clients
+[21:56:02.279] geom: CLIENT_ORIGIN=50,38
+play = 125,683
+slider_left = 440,695
+slider_mid = 520,695
+slider_right = 600,695
+combo = 433,683
+snapshot = 795,683
+[21:56:02.308] play=125,683 slider_left=440,695 slider_right=600,695 combo=433,683 snapshot=795,683
+[21:56:07.994] ws 01-play
+[21:56:08.707] click play(pause)
+[21:56:10.566] ws 02-pause-a
+[21:56:15.960] ws 03-pause-b
+[21:56:16.633] click play(resume)
+[21:56:19.980] ws 04-resume
+[21:56:20.526] click slider_right
+[21:56:22.905] ws 05-seek-right
+[21:56:23.474] click slider_left
+[21:56:25.822] ws 06-seek-left
+[21:56:26.415] click combo
+[21:56:28.294] rootshot 07
+[21:56:28.785] key Down
+[21:56:29.294] key Down
+[21:56:29.882] key Return
+[21:56:31.748] ws 08-speed-chosen
+[21:56:38.116] ws 09-speed-run
+[21:56:38.716] click snapshot
+[21:56:42.075] ws 10-snapshot
+[21:56:42.084] frames=0
+[21:56:42.101] hold

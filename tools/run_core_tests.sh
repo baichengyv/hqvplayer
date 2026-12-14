@@ -21,11 +21,29 @@ for source in "${CORE_SRC_DIR}"/*.cpp; do
 done
 
 # QA 集成测试需要应用编排层；src/app/main.cpp 是唯一 Qt 入口，不参与本机编译。
+# src/app/MimeRegistrar.cpp 依赖 Qt5（QStandardPaths），同样由 GUI 可执行文件构建，
+# 不进本脚本的纯 g++ 编译集合（与 CMakeLists.txt 中的排除规则保持一致）。
 app_sources=()
 for source in "${ROOT_DIR}"/src/app/*.cpp; do
     [ -e "${source}" ] || continue
-    [ "$(basename "${source}")" = "main.cpp" ] && continue
+    base_name="$(basename "${source}")"
+    [ "${base_name}" = "main.cpp" ] && continue
+    [ "${base_name}" = "MimeRegistrar.cpp" ] && continue
     app_sources+=("${source}")
+done
+
+# 应用编排层依赖 .dav 解封装探测模块（src/dav，纯 POSIX，无 Qt 依赖）。
+dav_sources=()
+for source in "${ROOT_DIR}"/src/dav/*.cpp; do
+    [ -e "${source}" ] || continue
+    dav_sources+=("${source}")
+done
+
+# 应用编排层还要用到随包 ffprobe 的音频流探测（src/video，纯 POSIX，无 Qt 依赖）。
+video_sources=()
+for source in "${ROOT_DIR}"/src/video/*.cpp; do
+    [ -e "${source}" ] || continue
+    video_sources+=("${source}")
 done
 
 passed=0
@@ -41,7 +59,9 @@ for test_source in "${TEST_DIR}"/test_*.cpp; do
     case "${name}" in
         test_qa_playback_controller)
             link_sources+=("${app_sources[@]}")
-            echo "[run_core_tests] ${name} 额外链接 src/app（排除 main.cpp）"
+            link_sources+=("${dav_sources[@]}")
+            link_sources+=("${video_sources[@]}")
+            echo "[run_core_tests] ${name} 额外链接 src/app（排除 main.cpp）、src/dav 与 src/video"
             ;;
     esac
 

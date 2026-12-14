@@ -1,0 +1,7 @@
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+Qt: Session management error: Could not open network socket
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/桌面/av.mp4 640x360 @25fps，起始 0.107324s
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/.cache/hqvplayer/proxy/bffbced5df30936e.mp4 640x360 @25fps，起始 0.131362s
+[player] mpv 播放结束（reason=0 error=0）

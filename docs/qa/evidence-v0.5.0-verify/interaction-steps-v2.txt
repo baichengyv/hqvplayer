@@ -1,0 +1,24 @@
+killed 1 HQvPlayer clients
+[21:51:40.172] window=0x02000004 0x02000004  0 100  76   1180 680         N/A HQvPlayer
+[21:51:45.691] winshot 01-play
+[21:51:46.248] click 175,645
+[21:51:48.092] winshot 02-pause-a
+[21:51:53.415] winshot 03-pause-b
+[21:51:53.897] click 175,645
+[21:51:57.250] winshot 04-resume
+[21:51:57.818] click 560,657
+[21:51:59.081] key End
+[21:52:01.420] winshot 05-seek-end
+[21:52:01.845] key Home
+[21:52:04.190] winshot 06-seek-home
+[21:52:04.723] click 483,645
+[21:52:06.290] shot 07-combo-open
+[21:52:06.713] key Down
+[21:52:07.157] key Down
+[21:52:07.591] key Return
+[21:52:09.454] winshot 08-combo-chosen
+[21:52:15.813] winshot 09-speed-run
+[21:52:16.359] click 845,645
+[21:52:19.717] winshot 10-snapshot
+[21:52:19.720] frames(host)=0
+[21:52:19.735] done

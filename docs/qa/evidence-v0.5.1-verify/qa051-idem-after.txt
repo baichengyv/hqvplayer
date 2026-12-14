@@ -1,0 +1,6 @@
+2026-12-09 22:52:24.003508007 +0800  /home/pompeii/.local/share/mime/packages/.hqvplayer-0.5.1
+2026-12-09 22:52:23.943508089 +0800  /home/pompeii/.local/share/mime/video/x-dav.xml
+2026-12-09 22:52:23.995508018 +0800  /home/pompeii/.local/share/applications/mimeinfo.cache
+2026-12-09 22:52:23.935508100 +0800  /home/pompeii/.local/share/mime/packages/hqvplayer.xml
+2026-12-09 22:52:23.979508040 +0800  /home/pompeii/.local/share/applications/hqvplayer.desktop
+2026-12-09 22:52:24.003508007 +0800  /home/pompeii/.config/mimeapps.list

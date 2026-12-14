@@ -1,0 +1,15 @@
+[inject] 主窗口 0x1000004（标题关键字：HQvPlayer），落点 root(690,378)，实际目标窗口 0x220000f
+[inject] 拖放源窗口 0x2400001 持有 XdndSelection
+[inject] 已发送 XdndEnter（version=5, type=text/uri-list）
+[inject] 已发送 XdndPosition（timestamp=3987271）
+[inject] 已交出 text/uri-list（35 字节）
+[inject] 已交出 text/uri-list（35 字节）
+[inject] 收到 XdndStatus accept=1 action=304
+[inject] 位置阶段 accept=1
+[inject] 拖动经过截图 rc=0 → /tmp/dnd-evidence/x11-hover.png
+[inject] 已发送 XdndDrop，等待目标回取数据…
+[inject] 已交出 text/uri-list（35 字节）
+[inject] 收到 XdndFinished
+[inject] 数据交出=1
+[inject] 放下后截图 rc=0 → /tmp/dnd-evidence/x11-drop.png
+[inject] 完成

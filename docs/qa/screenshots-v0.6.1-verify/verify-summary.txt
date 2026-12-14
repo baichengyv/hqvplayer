@@ -1,0 +1,28 @@
+银河麒麟 V11 移植验证摘要
+生成时间：2026-12-12 22:39:50
+架构前缀：lib/x86_64-linux-gnu
+本地前缀：/home/pompeii/WorkBuddy/2026-12-05-21-59-50/xinchuang-local-player/.local-deps/root/usr
+
+PASS | A-02 | 交付脚本静态扫描无提权/系统级安装模式
+PASS | 边界 | 黑名单 80 项业务源码/文档与改动前基线一致（main.cpp 与 AppConfig.hpp 注释为豁免项）
+PASS | A-01 | 测试程序通过 12 个、失败 0 个；断言合计 257（12 个套件）；退出码 0
+PASS | A-01 | test_qa_playback_controller 连续 5 次运行全部退出码 0
+PASS | A-04 | 屏蔽本地前缀后 CMake 仍配置成功并生成 core-tests，xc_core 构建通过
+PASS | A-04 | GUI 可执行文件 RUNPATH= 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/../lib:]
+PASS | A-04 | ldd 未出现系统 mpv/vlc/ffmpeg 共享库
+PASS | R-KL-P1-01 | GUI 以 xcb 平台启动未崩溃（退出码 124，124 表示事件循环超时）
+PASS | R-KL-P1-02 | 本地前缀已解包 xcb 平台插件，QT_QPA_PLATFORM 默认 xcb 且可外部覆盖
+SKIP | R-KL-P0-03 | mpv wid 窗口嵌入与首帧/seek 实测 | 0.5.0 起改由 Qt 光栅软件渲染（mpv vo=null 只走时钟与音频），wid 嵌入已被新架构取代，不再适用（PRD R-KL-P0-03）
+SKIP | R-KL-P0-03 | XDG 缓存目录运行时创建 | main.cpp 的 QDir().mkpath() 已静态核对，目录落位在容器实测中由代理缓存路径间接印证，未单列断言（PRD R-KL-P0-03）
+PASS | A-05 | 版本清单包含 Qt5/libmpv/FFmpeg/编译选项/提交号五项
+PASS | R-KL-P0-03 | 入口装配已静态核对：env → AppConfig 路径注入、XDG 缓存目录 mkpath、应用名设置
+PASS | R-KL-P0-01 | bootstrap 阶段 A PASS
+PASS | A-04 降级路径 | bootstrap 阶段 B PASS
+PASS | R-KL-P0-01（阶段C依赖） | bootstrap 阶段 C PASS
+SKIP | R-KL-P1-03 | 真实样本冒烟回归 | 工作副本未提供授权样片，按 PRD 明确跳过（PRD R-KL-P1-03）
+SKIP | R-KL-P2-01 | FFmpeg/libmpv 授权边界书面核对 | 打包前阻断项，本轮不处理授权文本（PRD R-KL-P2-01）
+SKIP | R-KL-P2-02 | .deb 离线打包骨架实机验证 | 本轮仅配置级保留，未做系统级安装（PRD R-KL-P2-02）
+SKIP | P2-其他架构 | ARM64 / LoongArch 实机验证 | 本轮仅 x86_64，toolchain 保持空占位（PRD §4.4）
+
+已验证项：14；未验证项：6；硬失败项：0
+结论：PASS（符合主验收或 PRD §5.2 降级验收）

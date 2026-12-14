@@ -1,0 +1,300 @@
+%% HQvPlayer 0.6.0 UI 改版 · 类图
+%% 说明：只画 UI 层新增/重写的类与协作关系；播放内核层（PlaybackController/MpvPlayer/
+%%      SoftwareVideoDecoder）保持不变，见 docs/architecture/class-diagram.mermaid。
+%% 渲染：mermaid 10+ / GitLab / VS Code Markdown Preview Mermaid
+
+classDiagram
+    direction TB
+
+    class MainWindow {
+        -TitleBar* titleBar_
+        -VideoSurface* stage_
+        -LyricsWidget* lyrics_
+        -PlayerControlBar* controlBar_
+        -SidePanel* sidePanel_
+        -PlaylistWidget* playlist_
+        -DirectoryBrowserWidget* browser_
+        -QTimer* positionTimer_
+        -bool playing_
+        -bool miniMode_
+        -QString currentMediaPath_
+        +MainWindow(controller)
+        +openFile(string)
+        +onPosition(double)
+        +onDuration(double)
+        +onPlaybackEnded()
+        +onVideoSource(string, double)
+        -wireCallbacks()
+        -wireControlBar()
+        -playMedia(QString)
+        -stepFrame(int dir)
+        -playPrevItem()
+        -playNextItem()
+        -toggleMiniMode()
+        -updateCenterOpenButton()
+        -updateResolutionBadge()
+        -notify(QString)
+        -takeSnapshot()
+        -batchExtract()
+        -stopPlayback()
+    }
+
+    class FramelessWindow {
+        -QWidget* titleBar_
+        -int radius_
+        -int band_
+        -bool translucent_
+        -bool fakeMaximized_
+        -Edge resizing_
+        -QPoint dragOffset_
+        +FramelessWindow()
+        +setCornerRadius(int)
+        +setResizeBand(int)
+        +setTitleBar(QWidget*)
+        +setMiniMode(bool)
+        +isMiniMode() bool
+        +toggleMaximize()
+        +beginTitleDrag(QPoint)
+        +maximizeChanged(bool)
+        +miniModeChanged(bool)
+        #eventFilter(QObject*, QEvent*) bool
+        #paintEvent(QPaintEvent*)
+        #changeEvent(QEvent*)
+        #showEvent(QShowEvent*)
+        #resizeEvent(QResizeEvent*)
+        -edgeAt(QPoint) Edge
+        -applyShape()
+        -beginResize(Edge, QPoint)
+        -onResizeMove(QPoint)
+        -endResize()
+        -updateEdgeCursor(QWidget*, QPoint)
+    }
+
+    class TitleBar {
+        -int hoverIndex_
+        -bool maximized_
+        -QString title_
+        +TitleBar()
+        +setTitle(QString)
+        +setMaximizedState(bool)
+        +minimizeRequested()
+        +maximizeRequested()
+        +closeRequested()
+        +dragRequested(QPoint)
+        -buttonRect(int) QRect
+        #paintEvent(QPaintEvent*)
+        #mousePressEvent(QMouseEvent*)
+        #mouseMoveEvent(QMouseEvent*)
+        #mouseDoubleClickEvent(QMouseEvent*)
+        #leaveEvent(QEvent*)
+    }
+
+    class PlayerControlBar {
+        -SeekSlider* seek_
+        -QSlider* volume_
+        -QLabel* timeCur_
+        -QLabel* timeTotal_
+        -QMenu* moreMenu_
+        -QMenu* speedMenu_
+        -bool playing_
+        -bool fullscreen_
+        -bool pip_
+        +PlayerControlBar()
+        +setCallbacks(Callbacks)
+        +setPlayingState(bool)
+        +setFullscreenState(bool)
+        +setPlaylistVisibleState(bool)
+        +setPipState(bool)
+        +setSpeedLabel(double)
+        +setVolumeValue(int)
+        +setResolutionText(QString)
+        +updatePosition(double, double)
+        +resolutionLabelClicked()
+    }
+
+    class Callbacks {
+        <<struct>>
+        +onPrevFrame()
+        +onTogglePlayPause()
+        +onNextFrame()
+        +onPrevItem()
+        +onNextItem()
+        +onSeek(double)
+        +onSeekBy(double)
+        +onVolume(int)
+        +onMute()
+        +onSpeed(double)
+        +onFullscreen()
+        +onTogglePlaylist()
+        +onPip()
+        +onResolutionInfo()
+        +onStop()
+        +onSnapshot()
+        +onBatch()
+    }
+
+    class SeekSlider {
+        -bool dragging_
+        -double duration_
+        +SeekSlider()
+        +setDuration(double)
+        +setPosition(double)
+        +seekRequested(double)
+        #mousePressEvent(QMouseEvent*)
+        #mouseMoveEvent(QMouseEvent*)
+        #mouseReleaseEvent(QMouseEvent*)
+    }
+
+    class SidePanel {
+        -QLabel* title_
+        -QToolButton* browseBtn_
+        -QToolButton* addBtn_
+        -QStackedWidget* stack_
+        -View view_
+        +SidePanel()
+        +setHeaderTitle(QString)
+        +setView(View)
+        +view() View
+        +setPlaylistWidget(PlaylistWidget*)
+        +setBrowserWidget(DirectoryBrowserWidget*)
+        +addFileRequested()
+        +viewToggleRequested()
+    }
+
+    class PlaylistWidget {
+        +PlaylistWidget()
+        +addFiles(QStringList)
+        +removeCurrent()
+        +setPlayingPath(QString)
+        +playingPath() QString
+        +selectNext() bool
+        +selectPrev() bool
+        +setActivateCallback(cb)
+        +setFilesDroppedCallback(cb)
+    }
+
+    class PlaylistItemDelegate {
+        -QString playingPath_
+        -QString selectedPath_
+        +PlaylistItemDelegate()
+        +setPlayingPath(QString)
+        +setSelectedPath(QString)
+        +sizeHint()
+        +paint()
+    }
+
+    class VideoSurface {
+        -QString dropHintText_
+        -QString toastText_
+        -QTimer* toastTimer_
+        +VideoSurface()
+        +setMedia(string, double)
+        +clearMedia()
+        +setPaused(bool)
+        +setSpeed(double)
+        +seekTo(double)
+        +setDropHint(QString)
+        +showToast(QString, int)
+        +clearToast()
+        #paintEvent(QPaintEvent*)
+        -paintDropHint(QPainter*)
+        -paintToast(QPainter*)
+    }
+
+    class LyricsWidget
+    class DirectoryBrowserWidget
+
+    class IconFactory {
+        <<static>>
+        +icon(Glyph, int, QColor, QColor, QColor) QIcon
+        +pixmap(Glyph, int, QColor, qreal) QPixmap
+        +paintGlyph(QPainter&, Glyph, QRectF, QColor)
+    }
+
+    class Glyph {
+        <<enumeration>>
+        PrevFrame
+        Play
+        Pause
+        NextFrame
+        PrevItem
+        NextItem
+        VolumeHigh
+        VolumeLow
+        VolumeMute
+        FullscreenEnter
+        FullscreenExit
+        Playlist
+        Pip
+        More
+        Folder
+        AddFile
+        FileEntry
+        ChevronDown
+        WinMinimize
+        WinMaximize
+        WinRestore
+        WinClose
+    }
+
+    class Theme {
+        <<static>>
+        +tokens() ThemeTokens
+        +install(QApplication*)
+        +styleSheet() QString
+        +color(const char*) QColor
+    }
+
+    class ThemeTokens {
+        +QColor bgWindow
+        +QColor bgTitleBar
+        +QColor bgSidePanel
+        +QColor bgControlBar
+        +QColor bgVideo
+        +QColor bgItem
+        +QColor bgItemActive
+        +QColor trackPlayed
+        +int windowRadius
+        +int panelRadius
+        +int itemRadius
+        +int titleBarHeight
+        +int controlBarHeight
+        +int sidePanelWidth
+        +int itemHeight
+        +int fontSizeTitle
+    }
+
+    class LogoArt {
+        <<namespace>>
+        +paintLogo(QPainter&, QRectF, bool)
+        +renderLogo(int, bool) QPixmap
+    }
+
+    MainWindow --|> FramelessWindow
+    MainWindow *-- TitleBar
+    MainWindow *-- VideoSurface
+    MainWindow *-- LyricsWidget
+    MainWindow *-- PlayerControlBar
+    MainWindow *-- SidePanel
+    MainWindow *-- PlaylistWidget
+    MainWindow *-- DirectoryBrowserWidget
+
+    FramelessWindow ..> TitleBar : drag/resize 协同
+    TitleBar ..> FramelessWindow : dragRequested
+
+    SidePanel *-- PlaylistWidget
+    SidePanel *-- DirectoryBrowserWidget
+    PlaylistWidget *-- PlaylistItemDelegate
+
+    PlayerControlBar *-- SeekSlider
+    PlayerControlBar ..> Callbacks
+    PlayerControlBar ..> IconFactory
+    PlayerControlBar ..> Glyph
+
+    TitleBar ..> IconFactory
+    TitleBar ..> Theme
+    PlaylistItemDelegate ..> IconFactory
+    PlaylistItemDelegate ..> Theme
+    VideoSurface ..> Theme
+    MainWindow ..> LogoArt
+    Theme ..> ThemeTokens

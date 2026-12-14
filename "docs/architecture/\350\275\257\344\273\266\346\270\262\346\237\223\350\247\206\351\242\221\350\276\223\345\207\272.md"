@@ -1,0 +1,233 @@
+# 软件渲染视频输出（0.5.0）
+
+> 适用版本：HQvPlayer **0.5.0**
+> 关联报告：`docs/qa/QA-REPORT-KYLIN-V0.5.0-SOFTWARE-RENDER.md`
+> 关联代码：`src/video/**`、`src/ui/VideoSurface.cpp`、`src/player/MpvPlayer.cpp`、`src/app/PlaybackController.cpp`
+
+## 1. 问题背景：为什么必须彻底不走 GL
+
+0.4.0 在银河麒麟 V11 的 **kare 兼容容器**里播放任意视频（普通 mp4 与重封装后的 DAV 一样）都会在 2 秒内
+进程直接退出，日志如下：
+
+```
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+glx: failed to create drisw screen
+libEGL warning: DRI3: Screen seems not DRI3 capable
+libEGL warning: DRI3: Failed to initialize
+The X11 connection broke: Unsupported extension used (code 2)
+XIO:  fatal IO error 22 (无效的参数) on X server ":0"
+QObject::~QObject: Timers cannot be stopped from another thread
+```
+
+已确证的事实（每条都可复现）：
+
+| 事实 | 验证方式 | 结论 |
+|---|---|---|
+| 不带参数启动可稳定运行 | `kare run --run_direct --redirect_io hqvplayer hqvplayer`，15 秒不崩 | Qt 本体、窗口、绘制在容器内正常；崩的是"开始播放视频"这一步 |
+| 包内 libmpv 只有一种 vo | `strings libmpv.so.1 \| grep -x opengl` 只匹配到 `opengl`，无 `gpu/gpu-next/x11/wayland/sdl` | 无法用 `vo=x11` 等软输出替代 |
+| 容器内无可用 GL/EGL | 上述 MESA/EGL 日志；`glx: failed to create drisw screen` | 任何 GL 路径都不可用 |
+| 调参与软件 GL 全部无效 | `gpu-context`、`LIBGL_ALWAYS_SOFTWARE=1`、`MESA_LOADER_DRIVER_OVERRIDE=swrast` 实测均仍崩 | **GL 是硬约束，必须绕开** |
+| DAV 转换本身正常 | `~/.cache/hqvplayer/proxy/dav/*.mkv` 16.9MB / 62s / H.264 1280x960@25 + pcm_alaw | 闪退与 DAV 无关 |
+
+根因：`vo=opengl`（libmpv 唯一编入的 vo）初始化 EGL/DRI 时向 X server 请求了容器不支持的扩展，
+Xlib 触发 fatal IO error 直接 `exit()`，于是进程在出首帧的瞬间死掉。
+
+**结论：0.5.0 起默认不使用 mpv 的任何视频输出，画面改由 Qt 光栅绘制。**
+
+## 2. 总体架构
+
+职责切得很干净：**mpv 只当"音频 + 时钟 + seek 主控"，视频帧由我们自己的解码链路产出。**
+
+```
+             ┌─────────────────────────────┐
+             │ MainWindow (Qt Widgets)     │  UI 线程
+             │  · 控制条 / 播放列表 / 歌词  │
+             └──────────┬──────────────────┘
+                        │ 转发 play/pause/seek/speed
+                        ▼
+   ┌────────────────────────┐        ┌──────────────────────────┐
+   │ PlaybackController     │        │ VideoSurface (QWidget)   │
+   │  (src/app, 既有编排层)  │        │  · 15ms 渲染节拍          │
+   │  · 探测/修复/DAV/LRU/歌词│        │  · 主时钟取帧 + 丢帧      │
+   │  · 新增：媒体流参数缓存  │        │  · paintEvent 光栅绘制    │
+   └───────┬────────┬───────┘        └────────────┬─────────────┘
+           │        │ onVideoSource(path, pos)   │ takeFrame(target)
+           │        └───────────────────────────► │
+           ▼                                     ▼
+   ┌───────────────────┐              ┌──────────────────────────────┐
+   │ MpvPlayer         │              │ SoftwareVideoDecoder         │
+   │ vo=null, vid=no   │              │ ffmpeg 子进程 + 管道 + 背压   │
+   │ ao=auto, hwdec=no │              │ (src/video, 纯 POSIX)        │
+   │ time-pos = 主时钟  │              └──────────────┬───────────────┘
+   └───────────────────┘                             │ fork/execve
+                                                     ▼
+                                        /opt/hqvplayer/bin/ffmpeg
+                                        -i <file> -an -sn -dn
+                                        -map 0:v:0 -f rawvideo
+                                        -pix_fmt rgb32 -
+```
+
+### 2.1 mpv 侧（`src/player/MpvPlayer.cpp`）
+
+初始化选项（仅软件后端）：
+
+| 选项 | 值 | 原因 |
+|---|---|---|
+| `vo` | `null` | 纯丢弃型视频输出，不碰 GL/X，但保留"真实时间"推进 |
+| `hwdec` | `no` | `auto-safe` 可能尝试 VAAPI/EGL，属被禁用路径 |
+| `audio-display` | `no` | 防止封面图被当成视频轨 |
+| `video-sync` | `audio` | `display-resample` 需要真实显示输出；软件后端一律覆盖 |
+| `osc` / `input-default-bindings` / `force-window` | `no` | 保持 0.4.0 既有行为（控制全交给 Qt） |
+| `wid` | **不设置** | 软件后端没有 mpv 视频输出，不需要嵌入原生窗口 |
+
+每次 `play()` 还要按"有没有音轨"决定 mpv 解哪一路（`PlayOptions::hasAudio`）：
+
+| 场景 | 选项 | 原因 |
+|---|---|---|
+| 有音轨 | `aid=auto`、`vid=no` | 音频即主时钟；视频由我们解，避免重复解码 |
+| 无音轨 | `aid=no`、`vid=auto` | mpv 若无任何输出会**立刻 EOF**（实测：`START_FILE → END_FILE` 仅 0.6s），进度条/时长/"播放结束"全错。保留视频解复用由 `vo=null` 提供实时时钟 |
+
+`hasAudio` 由编排层权威判定，未知时按 `true` 兜底（方向安全：最坏多解一路视频，不会误判 EOF）。
+
+### 2.2 视频解码（`src/video/SoftwareVideoDecoder`）
+
+命令行（`fork` + `execve`，纯 POSIX，不依赖 libav 头文件）：
+
+```
+ffmpeg -hide_banner -v error -nostdin -noautorotate [-ss <start>] -i <file> \
+       -map 0:v:0 -an -sn -dn -f rawvideo -pix_fmt rgb32 -
+```
+
+要点：
+
+- `-pix_fmt rgb32` 在小端机上是 BGRA/BGRX，**内存布局与 `QImage::Format_RGB32` 完全一致** → 绘制时零拷贝。
+- `-noautorotate`：保证输出尺寸与探测到的 `width/height` 一致（否则带旋转元数据的片源尺寸会互换，切帧错位）。
+- 不用 `-re`：管道本身提供背压（队列上限 6 帧，队满则解码线程阻塞，ffmpeg 的 `write` 随之阻塞），
+  消费多快就解码多快，暂停时自然停住，不烧 CPU。
+- 子进程 stderr → `/dev/null`（不污染桌面终端）；stdout → 管道读端。
+- **子进程环境变量**：随包 `ffmpeg` 没有 RUNPATH，依赖同包 `lib/` 下的 `libav*`。启动器注入的
+  `LD_LIBRARY_PATH` 一旦缺失（开发直接跑二进制、`kare run --run_direct` 绕过启动脚本），子进程就会
+  `error while loading shared libraries: libavdevice.so.57`。因此 `ChildProcessEnv` 在 **fork 之前**
+  把 `<ffmpeg 目录>/../lib` 前插进 `LD_LIBRARY_PATH`，子进程内只做 `execve`（fork 后不分配内存）。
+- 帧 pts = `startSec + 帧序号 / frameRate`（ffmpeg 输入侧 `-ss` 后输出时间戳从 0 起，实测
+  `pts_time:0, 0.04, 0.08…`；seek 落点偏差 ≤ 1 帧）。
+- 缓冲区复用：队列上限 + `use_count()==1` 判定回收，避免每帧 4.9MB（1280×960）反复分配。
+
+### 2.3 渲染与同步（`src/ui/VideoSurface.cpp`）
+
+- **控件**：普通 `QWidget`（`WA_OpaquePaintEvent`），`paintEvent` 里
+  `QImage` 零拷贝包帧缓冲 → `QPainter::drawImage(targetRect, image)`，按 `KeepAspectRatio` 居中，
+  背景填深色。**没有 QOpenGLWidget，没有 GL 调用**。
+- **节拍**：`QTimer` 15ms（约 66Hz）一次 `renderTick`。
+- **主时钟**：
+  - 有音轨 → mpv `time-pos`（音频时钟，唯一权威）；
+  - 无音轨 → 墙钟（`QElapsedTimer` + 暂停/倍速锚点），并与内核时钟做 0.5s 漂移校正。
+- **取帧**：取"pts ≤ now + 30ms"的最新一帧；落后 300ms 以上的帧计入丢帧统计（仍显示最新可达帧），
+  **丢帧保同步**。
+- **seek**：同时 `mpv seek` 与重启解码子进程（`-ss <t>`）；重启期间保留最后一帧，不黑屏。
+- **代理切换 / 外部 seek**：主时钟回退超过 1.5s 视为外部跳转，解码器在当前位置重启。
+- **播完**：内核 `time-pos` 归零（回退到 < 0.05s）判定为 EOF → 释放解码子进程、保留最后一帧，
+  等到换媒体或 seek 才允许再次启动（避免片尾留一个僵尸 ffmpeg 进程）。
+- **尺寸自愈**：每拍比对内核报到的帧尺寸，变化即按新尺寸重启解码（换文件 / 换代理 / 内核换流）。
+
+## 3. 时序图
+
+### 3.1 打开普通视频（含后台重封装代理切换）
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant MW as MainWindow
+    participant PC as PlaybackController
+    participant MP as MpvPlayer
+    participant VS as VideoSurface
+    participant DEC as SoftwareVideoDecoder
+    participant FF as ffmpeg 子进程
+
+    U->>MW: 双击/打开 av.mp4
+    MW->>PC: openFile(path)
+    PC->>PC: 探测(ffprobe) → 画像/预设/处置
+    PC->>PC: probeMediaStreams() 取 尺寸/帧率/有无音轨
+    PC->>MP: play({path, hasAudio:true})
+    MP->>MP: vo=null, hwdec=no, vid=no, aid=auto
+    MP-->>PC: loadfile ok
+    PC-->>MW: onVideoSource(path, 0.0)（信箱）
+    MW->>VS: setMedia(path, 0) + setClockMode(Mpv)
+    VS->>DEC: start(1280x960@25, -ss 0)
+    DEC->>FF: fork/execve（LD_LIBRARY_PATH 已补 lib/）
+    FF-->>DEC: rgb32 裸帧（管道，背压）
+    loop 每 15ms
+        VS->>MP: time-pos（主时钟）
+        VS->>DEC: takeFrame(now+0.03)
+        DEC-->>VS: 最新一帧（落后 >300ms 丢帧）
+        VS->>VS: paintEvent → drawImage(保持宽高比)
+    end
+    PC->>MP: 后台修复完成 → play(proxy) + seek(pos)
+    PC-->>MW: onVideoSource(proxy, pos)（工作线程投递）
+    MW->>VS: setMedia(proxy, pos) → 解码器在 pos 重启
+```
+
+### 3.2 DAV
+
+```mermaid
+sequenceDiagram
+    participant PC as PlaybackController
+    participant DAV as DavRemuxer
+    participant FF as ffmpeg
+    participant MP as MpvPlayer
+    participant VS as VideoSurface
+
+    PC->>PC: isDahuaDav(path) == true
+    PC->>PC: davCachePath(指纹) 命中？
+    alt 未命中
+        PC->>DAV: remuxToMatroska(.dav → .mkv)
+        DAV->>FF: -c copy（音视频均不重编码）
+        FF-->>DAV: 16.9MB / 62s MKV
+    end
+    PC->>PC: 用 DavStreamInfo 写 尺寸/帧率/有无音轨
+    PC->>MP: play({mkv, hasAudio:!audioFormat.empty()})
+    PC-->>VS: onVideoSource(mkv, 0.0)（DAV 转换线程投递）
+    VS->>VS: 启动解码 mkv（-ss 0）
+```
+
+## 4. 数据流（关键约束）
+
+| 数据 | 生产者 | 消费者 | 传递方式 | 约束 |
+|---|---|---|---|---|
+| 媒体源路径 | PlaybackController | MainWindow → VideoSurface | `onVideoSource(path, pos)` 回调 | 可能来自工作线程，UI 侧**只写信箱**，150ms 定时器消费 |
+| 帧尺寸 / 帧率 | ffprobe（`probeMediaStreams`） | VideoSurface | `PlaybackController::videoWidth/Height/containerFps` | 软件后端下 mpv `width/height` 恒为 0，**不能用 mpv 属性** |
+| 主时钟 | mpv `time-pos` | VideoSurface | `setClockProvider` 拉取 | 负值/不可用 → 回退墙钟 |
+| 帧 | ffmpeg 子进程 | VideoSurface | 管道 + 共享缓冲（`shared_ptr`） | 队列上限 6 帧，形成背压；像素零拷贝 |
+| 播放状态 | 控制条 | VideoSurface | `setPaused/setSpeed/seekTo` | 暂停即停止取帧（保留当前帧） |
+
+## 5. 兜底开关
+
+```bash
+HQV_VIDEO_BACKEND=mpv hqvplayer video.mp4   # 回到 0.4.0 的 mpv vo 路径（需可用 GL）
+HQV_VIDEO_BACKEND=software hqvplayer ...    # 默认值，等价于不设
+```
+
+麒麟兼容容器内 `mpv` 模式必然仍闪退（无 GL），保留该开关只为"有 GL 的机器上排查对比"。
+
+## 6. 版本与交付
+
+- `CMakeLists.txt`: `project(xinchuang_local_player VERSION 0.5.0)`
+- `tools/kylin-package.sh`: `PKG_VERSION="0.5.0"`
+- `VersionManifest.txt`（由 `cmake/VersionManifest.cmake.in` 生成）: `版本: 0.5.0`
+- 产物：`build/package/hqvplayer_0.5.0_amd64.deb`
+
+## 7. 已知限制
+
+1. **CPU 成本**：软件解码 + CPU 缩放。1280×960@25 实测解码 ~346fps（13.8× 实时），余量充足；
+   4K 高码率片源在低端机型上可能跟不上，此时按 300ms 阈值丢帧保同步（画面会跳帧，但音画不脱节）。
+2. **seek 延迟**：依赖 ffmpeg `-ss` 关键帧定位 + 解码器重启，监控类长 GOP 片源首帧约 200~400ms
+   （实测 40s 处 seek：303ms）。期间保留上一帧，不黑屏。
+3. **无音轨视频双解码**：为拿到可靠时钟，mpv 侧保留视频解复用（`aid=no`、`vo=null`），该场景视频被解两次，
+   多占约一路软解 CPU。这是"进度/时长/结束判定正确"的必要代价。
+4. **VFR 片源**：帧 pts 按"帧序号 / 标称帧率"估算，变帧率片源会有 <1 帧的固定偏差（不影响音画同步判定）。
+5. **旋转元数据**：为避免尺寸与 mpv 报告互换，解码关闭了 autorotate；带旋转标记的手机竖拍视频会横着显示
+   （监控/桌面录像场景无此问题，后续可按 `side_data` 补旋转绘制）。
+6. **mpv 后端的 `QObject::~QObject: Timers cannot be stopped from another thread`**：该告警只在
+   0.4.0 的崩溃路径（mpv 在自己的线程里触发 Xlib fatal `exit()`）出现；0.5.0 已不再让 mpv 触碰 X/GL，
+   同时 MainWindow 析构显式停掉全部 QTimer 并清空解码子进程，实测日志中不再出现该告警。

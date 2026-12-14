@@ -1,0 +1,47 @@
+%% HQvPlayer 0.6.0 UI 改版 · 时序图 4/4：一次播放的 UI 状态流
+%% 对应文档：docs/architecture/UI-REDESIGN-0.6.0.md §6.4
+%% 不变的前提：PlaybackCallbacks 来自播放工作线程，只写 MainWindow 的互斥信箱，
+%%            由 UI 线程的 positionTimer_(150ms) 消费（Qt 5.9 对 std::thread 的
+%%            跨线程 QMetaObject::invokeMethod 不可靠，0.5.x 已验证）。
+
+sequenceDiagram
+    participant U as 用户
+    participant W as MainWindow
+    participant C as PlaybackController
+    participant P as PlaylistWidget
+    participant CB as PlayerControlBar
+    participant VS as VideoSurface
+    participant SP as SidePanel
+
+    U->>W: 点击视频区中央「+ 打开媒体文件」
+    W->>W: openFilesDialog() → QFileDialog::getOpenFileNames
+    W->>P: addFiles(paths)
+    P->>P: 去重入列（Qt::UserRole = 绝对路径）
+    W->>W: playMedia(paths.first())
+    W->>W: positionSec_=0; durationSec_=0; updateControlBar()
+    W->>C: openFile(path) / openAudioFile(path)
+    C-->>W: onVideoSource(proxyPath, 0)  （DAV 场景是 MKV 代理）
+    W->>VS: setMedia(proxyPath, 0) + setClockMode()
+    W->>W: setPlaying(true)
+    W->>CB: setPlayingState(true)      （▶ 换成 ❚❚）
+    W->>P: setPlayingPath(path)        （条目变 #CFCFD1 + 深色字）
+    W->>W: updateCenterOpenButton()    （中央按钮隐藏）
+    W->>SP: 列表滚动到当前项
+
+    loop 每 150ms（positionTimer_ 单点收口）
+        W->>C: positionSec() / durationSec()
+        W->>CB: updatePosition(pos, dur)   （进度条 + 00:00/00:00）
+        W->>W: updateResolutionBadge()    （首次拿到 width/height 时刷成 "1080P"）
+        VS->>VS: renderTick 自绘取帧（软件渲染，不经 UI 回调）
+    end
+
+    U->>CB: 点击「上一帧」
+    CB->>W: onPrevFrame
+    W->>W: if playing → pause(); stepFrame(-1) → onSeekBy(-1/fps)
+    W->>C: seek(target)
+    W->>VS: seekTo(target)   （重启 ffmpeg 解码子进程，保留最后一帧防黑闪）
+
+    U->>CB: 点击「⋯ → 截图」
+    CB->>W: onSnapshot
+    W->>W: takeSnapshot() → FrameExtractor().snapshot()
+    W->>VS: showToast("已保存截图：…", 4000)

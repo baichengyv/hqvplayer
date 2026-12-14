@@ -22,26 +22,8 @@
 namespace xc::ui {
 namespace {
 
-const char* kBrowserStyle = R"(
-QWidget { background: #232a36; }
-QPushButton {
-    background: #2b3444; color: #e2e9f2; border: 1px solid #3c4a5e;
-    border-radius: 12px; padding: 6px 14px; font-size: 12px;
-}
-QPushButton:hover { background: #3d5f8a; border-color: #9dc0ec; color: #9dc0ec; }
-QPushButton:pressed { background: #334d70; }
-QTreeView {
-    background: #232a36; color: #e2e9f2; border: 1px solid #3c4a5e;
-    border-radius: 12px; font-size: 12px;
-    selection-background-color: #3d5f8a; selection-color: #ffffff;
-    alternate-background-color: #2b3444;
-}
-QTreeView::item { padding: 3px 4px; border-radius: 8px; }
-QHeaderView::section {
-    background: #2b3444; color: #9fb0c6; border: 0;
-    border-bottom: 1px solid #3c4a5e; padding: 5px 8px;
-}
-)";
+// 颜色/字号统一由 resources/theme/theme.qss 的 #directoryBrowser / #browserTree
+// 选择器提供，本控件不再自带 setStyleSheet（工程约束 C5）。
 
 bool isVideoFile(const QFileInfo& info) {
     if (!info.isFile()) {
@@ -51,8 +33,30 @@ bool isVideoFile(const QFileInfo& info) {
         QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("avi"),
         QStringLiteral("mov"), QStringLiteral("ts"),  QStringLiteral("flv"),
         QStringLiteral("webm"), QStringLiteral("m4v"), QStringLiteral("wmv"),
-        QStringLiteral("mpg"),  QStringLiteral("mpeg")};
+        QStringLiteral("mpg"),  QStringLiteral("mpeg"), QStringLiteral("m2ts"),
+        QStringLiteral("mts"),  QStringLiteral("h264"), QStringLiteral("h265"),
+        QStringLiteral("hevc"), QStringLiteral("3gp"),  QStringLiteral("vob"),
+        // 监控导出格式：大华 .dav（真实封装可能是 TS/PS 或裸流）。
+        QStringLiteral("dav")};
     return kSuffixes.contains(info.suffix().toLower());
+}
+
+bool isAudioFile(const QFileInfo& info) {
+    if (!info.isFile()) {
+        return false;
+    }
+    static const QStringList kSuffixes = {
+        QStringLiteral("mp3"), QStringLiteral("wav"), QStringLiteral("flac"),
+        QStringLiteral("aac"), QStringLiteral("m4a"), QStringLiteral("ogg"),
+        QStringLiteral("oga"), QStringLiteral("opus"), QStringLiteral("wma"),
+        QStringLiteral("ape"), QStringLiteral("mp2"), QStringLiteral("aiff"),
+        QStringLiteral("aif"), QStringLiteral("alac"), QStringLiteral("amr"),
+        QStringLiteral("mid"), QStringLiteral("midi")};
+    return kSuffixes.contains(info.suffix().toLower());
+}
+
+bool isMediaFile(const QFileInfo& info) {
+    return isVideoFile(info) || isAudioFile(info);
 }
 
 // 只保留目录与视频文件。注意两点（银河麒麟 Qt 5.15 实测）：
@@ -88,7 +92,7 @@ protected:
             return false;
         }
         const QFileInfo info = fsModel->fileInfo(sourceIndex);
-        return info.isDir() || isVideoFile(info);
+        return info.isDir() || isMediaFile(info);
     }
 };
 
@@ -107,7 +111,7 @@ QStringList collectVideos(const QString& path) {
                           QDirIterator::Subdirectories);
     while (iterator.hasNext()) {
         const QString candidate = iterator.next();
-        if (isVideoFile(QFileInfo(candidate))) {
+        if (isMediaFile(QFileInfo(candidate))) {
             result.append(candidate);
         }
     }
@@ -119,7 +123,7 @@ QStringList collectVideos(const QString& path) {
 
 DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     : QWidget(parent) {
-    setStyleSheet(QString::fromUtf8(kBrowserStyle));
+    setObjectName(QStringLiteral("directoryBrowser"));
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(8, 8, 8, 8);
     rootLayout->setSpacing(8);
@@ -129,6 +133,10 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     buttonLayout->setSpacing(8);
     upButton_ = new QPushButton(QStringLiteral("↑ 上级目录"), this);
     addButton_ = new QPushButton(QStringLiteral("＋ 加入列表"), this);
+    upButton_->setObjectName(QStringLiteral("browserButton"));
+    addButton_->setObjectName(QStringLiteral("browserButton"));
+    upButton_->setProperty("xcNoDrag", true);
+    addButton_->setProperty("xcNoDrag", true);
     upButton_->setToolTip(QStringLiteral("回到上一级目录"));
     addButton_->setToolTip(QStringLiteral("将选中的视频或目录内的视频加入播放列表"));
     buttonLayout->addWidget(upButton_, 1);
@@ -146,6 +154,7 @@ DirectoryBrowserWidget::DirectoryBrowserWidget(QWidget* parent)
     proxy_->setSourceModel(model_);
 
     tree_ = new QTreeView(this);
+    tree_->setObjectName(QStringLiteral("browserTree"));
     tree_->setModel(proxy_);
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
@@ -218,7 +227,7 @@ void DirectoryBrowserWidget::onTreeDoubleClicked(const QModelIndex& index) {
         return;
     }
     const QFileInfo info = model_->fileInfo(sourceIndex);
-    if (!isVideoFile(info)) {
+    if (!isMediaFile(info)) {
         return;  // 目录交给 QTreeView 默认展开行为。
     }
     if (fileActivatedCallback_) {

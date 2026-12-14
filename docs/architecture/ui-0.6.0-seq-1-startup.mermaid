@@ -1,0 +1,44 @@
+%% HQvPlayer 0.6.0 UI 改版 · 时序图 1/4：启动 → 装配 → 主题加载
+%% 对应文档：docs/architecture/UI-REDESIGN-0.6.0.md §6.1
+%% 关键点：Theme 必须在 MainWindow 构造之前 install（否则首帧用默认样式闪烁）；
+%%         applyShape() 必须在 showEvent 之后（此时才有原生窗口可设 mask）。
+
+sequenceDiagram
+    participant M as main()
+    participant Q as QApplication
+    participant T as Theme
+    participant W as MainWindow
+    participant F as FramelessWindow
+    participant TB as TitleBar
+    participant CB as PlayerControlBar
+    participant SP as SidePanel
+    participant VS as VideoSurface
+
+    M->>Q: QApplication(argc, argv)
+    M->>M: setApplicationName("hqvplayer")
+    M->>M: ensureDavMimeRegistered()
+    M->>T: install(&Q)
+    T->>T: 探测字体族（Noto Sans CJK SC → WenQuanYi Micro Hei → DejaVu Sans）
+    T->>T: styleSheet() = read(":/theme/theme.qss")
+    T->>T: 逐个替换 @token（颜色/圆角/字号）
+    T->>Q: qApp->setStyleSheet(qss)
+    M->>Q: setWindowIcon(brand::renderLogo(64))
+    M->>W: MainWindow(std::move(controller))
+    W->>F: FramelessWindow()
+    F->>F: setWindowFlags(Window | FramelessWindowHint)
+    F->>F: setAttribute(WA_TranslucentBackground, wantTranslucent)
+    W->>TB: new TitleBar(this)
+    W->>SP: new SidePanel(splitter)
+    W->>VS: new VideoSurface(stage)
+    W->>CB: new PlayerControlBar(leftColumn)
+    W->>W: wireCallbacks(); wireControlBar()
+    W->>F: setTitleBar(TB)
+    W->>Q: show()
+    Q-->>F: showEvent()
+    F->>F: windowHandle()->format().alphaBufferSize() > 0 ?
+    alt 有 ARGB visual 且 XC_UI_TRANSLUCENT != 0
+        F->>F: Plan B：保留透明 + 自绘抗锯齿圆角（可选外阴影）
+    else 无 ARGB visual（kare 容器常见）
+        F->>F: Plan A：关透明 + applyShape()（QRegion 圆角 → setMask）
+    end
+    W-->>W: QTimer::singleShot(0) → maybeAskDefaultPlayer()

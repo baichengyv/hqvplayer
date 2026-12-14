@@ -1,0 +1,15 @@
+=== start 2026-12-09 21:34:43.748665068 media=/home/pompeii/桌面/av.mp4 backend=software secs=26 ===
+WINID=0x02000004
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+_IceTransSocketUNIXConnect: Cannot connect to non-local host pompeii-pc
+Qt: Session management error: Could not open network socket
+0x02000004  0 40   80   1240 700         N/A HQvPlayer
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/桌面/av.mp4 640x360 @25fps，起始 0s
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/.cache/hqvplayer/proxy/bffbced5df30936e.mp4 640x360 @25fps，起始 0.016753s
+shot t=5
+[player] mpv 播放结束（reason=0 error=0）
+shot t=12
+shot t=20
+EXIT_CODE=124
+=== end 2026-12-09 21:35:22 ===

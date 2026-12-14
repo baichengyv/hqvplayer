@@ -1,0 +1,13 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <!-- 运行期只使用 qss 与 brand/hqvplayer-logo.png；按钮图标全部由 IconFactory 程序化绘制。
+         0.6.2 起品牌图标是用户提供的 Q 标（抠图透明底），随 qrc 内嵌供窗口/任务栏取图。
+         brand/hqvplayer.svg 是内嵌同一枚 PNG 的包装，仅作打包输入（只读 SVG 的宿主用），运行时不读取。 -->
+    <qresource prefix="/theme">
+        <file alias="theme.qss">theme/theme.qss</file>
+    </qresource>
+    <qresource prefix="/brand">
+        <file alias="hqvplayer-logo.png">brand/hqvplayer-logo.png</file>
+        <file alias="hqvplayer.svg">brand/hqvplayer.svg</file>
+    </qresource>
+</RCC>

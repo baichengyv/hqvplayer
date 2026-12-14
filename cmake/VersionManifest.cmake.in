@@ -1,4 +1,4 @@
-HQvPlayer 本地视频播放器 - 版本清单
+HQvPlayer 本地视频 / 音乐播放器 - 版本清单
 ========================================
 产品标识      : hqvplayer
 版本          : @PROJECT_VERSION@
@@ -11,6 +11,8 @@ FFmpeg 版本   : @XC_FFMPEG_VERSION@
 编译选项      : @XC_FFMPEG_CONFIG@
 提交号        : @XC_SOURCE_REVISION@
 提交号来源    : @XC_SOURCE_REVISION_SOURCE@
+提交号说明    : 本工作副本的改动未提交到仓库（构建机无 git 二进制）；
+                上方提交号仅代表仓库基线（v0.4.0），不能用于追溯基线之后的改动。
 GPL-only 选项 : @XC_ENABLE_GPL@（必须为 OFF 方可打包）
 RUNPATH       : $ORIGIN/../lib
 生成时间      : @XC_BUILD_TIMESTAMP@

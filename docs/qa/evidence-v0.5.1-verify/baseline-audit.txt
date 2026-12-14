@@ -1,0 +1,84 @@
+==== baseline.sha256 AUDIT (QA independent) 2026年 12月 09日 星期三 22:59:23 CST ====
+--- build/kylin/baseline.sha256 vs .local-deps/baseline.sha256 ---
+IDENTICAL
+line count: 80
+sha256sum -c full: 80 OK / 80
+run_core_tests line hash: 7882576350c1692d8b05daff4352508d4c94d2e8a375b0d6274a11fc64ca7cc9  tools/run_core_tests.sh
+
+--- core/probe/repair mtimes (must be <= 2026-12-08 23:59) ---
+2026-12-08 21:33  src/core/LrcParser.cpp
+2026-12-05 22:01  src/repair/FfmpegRepairer.cpp
+2026-12-05 22:01  src/probe/FfprobeRunner.cpp
+2026-12-05 22:01  src/probe/FfprobeJsonParser.hpp
+2026-12-05 22:01  src/core/RepairPolicy.cpp
+2026-12-05 22:01  src/core/ProgressMapper.cpp
+2026-12-05 22:01  src/core/ProfileRuleTable.hpp
+2026-12-05 22:01  src/core/ProfileRules.cpp
+2026-12-05 22:01  src/core/MpvPresetTable.hpp
+2026-12-05 22:01  src/core/MediaProfile.cpp
+2026-12-05 22:01  src/core/LruProxyCache.cpp
+2026-12-05 22:01  src/core/FileFingerprint.cpp
+
+--- baseline-tracked files with mtime LATER than 0.5.0 package build (2026-12-09 21:20) ---
+2026-12-09 22:21:17  tools/run_core_tests.sh
+
+--- tests/* mtimes (all unchanged since 0.1 delivery) ---
+2026-12-05 22:01:10.825894292 +0800  tests/stubs/FakeFfprobeRunner.hpp
+2026-12-05 22:01:10.829894224 +0800  tests/stubs/FakeFfmpegRepairer.hpp
+2026-12-05 22:01:10.829894224 +0800  tests/stubs/FakeMpvPlayer.hpp
+2026-12-05 22:01:10.837894089 +0800  tests/test_qa_repair_policy.cpp
+2026-12-05 22:01:10.845893955 +0800  tests/test_file_fingerprint.cpp
+2026-12-05 22:01:10.849893886 +0800  tests/test_qa_file_fingerprint.cpp
+2026-12-05 22:01:10.849893886 +0800  tests/test_qa_progress_mapper.cpp
+2026-12-05 22:01:10.853893820 +0800  tests/test_progress_mapper.cpp
+2026-12-05 22:01:10.857893752 +0800  tests/test_lru_proxy_cache.cpp
+2026-12-05 22:01:10.857893752 +0800  tests/test_repair_policy.cpp
+test_*.cpp count: 12
+
+--- run_core_tests.sh diff: original(0.1 incoming) vs current ---
+--- ../incoming/unpacked/tools/run_core_tests.sh	2026-12-05 21:32:07.000000000 +0800
++++ tools/run_core_tests.sh	2026-12-09 22:21:17.359712379 +0800
+@@ -21,13 +21,31 @@
+ done
+ 
+ # QA 集成测试需要应用编排层；src/app/main.cpp 是唯一 Qt 入口，不参与本机编译。
++# src/app/MimeRegistrar.cpp 依赖 Qt5（QStandardPaths），同样由 GUI 可执行文件构建，
++# 不进本脚本的纯 g++ 编译集合（与 CMakeLists.txt 中的排除规则保持一致）。
+ app_sources=()
+ for source in "${ROOT_DIR}"/src/app/*.cpp; do
+     [ -e "${source}" ] || continue
+-    [ "$(basename "${source}")" = "main.cpp" ] && continue
++    base_name="$(basename "${source}")"
++    [ "${base_name}" = "main.cpp" ] && continue
++    [ "${base_name}" = "MimeRegistrar.cpp" ] && continue
+     app_sources+=("${source}")
+ done
+ 
++# 应用编排层依赖 .dav 解封装探测模块（src/dav，纯 POSIX，无 Qt 依赖）。
++dav_sources=()
++for source in "${ROOT_DIR}"/src/dav/*.cpp; do
++    [ -e "${source}" ] || continue
++    dav_sources+=("${source}")
++done
++
++# 应用编排层还要用到随包 ffprobe 的音频流探测（src/video，纯 POSIX，无 Qt 依赖）。
++video_sources=()
++for source in "${ROOT_DIR}"/src/video/*.cpp; do
++    [ -e "${source}" ] || continue
++    video_sources+=("${source}")
++done
++
+ passed=0
+ failed=0
+ 
+@@ -41,7 +59,9 @@
+     case "${name}" in
+         test_qa_playback_controller)
+             link_sources+=("${app_sources[@]}")
+-            echo "[run_core_tests] ${name} 额外链接 src/app（排除 main.cpp）"
++            link_sources+=("${dav_sources[@]}")
++            link_sources+=("${video_sources[@]}")
++            echo "[run_core_tests] ${name} 额外链接 src/app（排除 main.cpp）、src/dav 与 src/video"
+             ;;
+     esac
+ 

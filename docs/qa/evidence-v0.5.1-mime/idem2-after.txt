@@ -1,0 +1,3 @@
+/home/pompeii/.local/share/mime/packages/.hqvplayer-0.5.1 mtime=2026-12-09 22:33:14.976647494 +0800
+/home/pompeii/.local/share/mime/video/x-dav.xml mtime=2026-12-09 22:33:14.944647501 +0800
+/home/pompeii/.local/share/applications/mimeinfo.cache mtime=2026-12-09 22:33:14.968647494 +0800

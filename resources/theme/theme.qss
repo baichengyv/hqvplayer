@@ -1,0 +1,382 @@
+/* ============================================================================
+ * HQvPlayer 0.6.0 主题（Qt 5.9.5 QSS 能力子集）
+ *
+ * 约束：本文件只允许出现 @token 占位，不允许裸色值（可用 grep 校验）。
+ * 禁用：CSS 变量 / box-shadow / transform / filter / backdrop-filter /
+ *       ::before / ::after / transition —— 5.9 的 QSS 解析器不支持，写了会被静默忽略。
+ * 允许：border-radius、qlineargradient、rgba()、属性选择器、后代选择器。
+ * ========================================================================== */
+
+/* ---- 基础 ---- */
+QWidget {
+    color: @textPrimary;
+    font-family: @fontUi;
+    font-size: @fsBody;
+}
+
+QMainWindow#mainWindow {
+    background: @bgWindow;
+}
+
+QWidget#centralWidget {
+    background: @bgWindow;
+}
+
+/* ---- 标题栏 ---- */
+QWidget#titleBar {
+    background: @bgTitleBar;
+}
+
+/* ---- 视频舞台 ---- */
+QWidget#videoStage {
+    background: @bgVideo;
+}
+
+QWidget#videoSurface {
+    background: @bgVideo;
+}
+
+/* ---- 控制栏 ---- */
+QWidget#controlBar {
+    background: @bgControlBar;
+}
+
+QFrame#controlDivider {
+    background: @divider;
+    border: 0px;
+}
+
+QLabel#timeCurrent,
+QLabel#timeTotal {
+    color: @textSecondary;
+    font-size: @fsSmall;
+}
+
+/* ---- 右侧栏 ---- */
+QWidget#sidePanel {
+    background: transparent;
+}
+
+QWidget#panelHeader {
+    background: transparent;
+}
+
+QLabel#panelTitle {
+    color: @textPrimary;
+    font-size: @fsBody;
+}
+
+QStackedWidget#sideStack {
+    background: transparent;
+}
+
+/* ---- 播放列表 ---- */
+QListWidget#playlistWidget {
+    background: transparent;
+    border: 0px;
+    outline: 0px;
+    color: @textItem;
+    font-size: @fsBody;
+}
+
+QListWidget#playlistWidget::item {
+    border: 0px;
+    color: @textItem;
+}
+
+QListWidget#playlistWidget::item:selected {
+    background: transparent;
+    color: @textItem;
+}
+
+/* ---- 目录浏览 ---- */
+QWidget#directoryBrowser {
+    background: transparent;
+}
+
+QTreeView#browserTree {
+    background: transparent;
+    color: @textItem;
+    border: 0px;
+    font-size: @fsBody;
+    selection-background-color: @btnPill;
+    selection-color: @iconHover;
+    alternate-background-color: @bgItem;
+}
+
+QTreeView#browserTree::item {
+    padding: 3px 4px;
+    border-radius: @rItem;
+}
+
+QHeaderView::section {
+    background: @bgItem;
+    color: @textSecondary;
+    border: 0px;
+    padding: 4px 8px;
+    font-size: @fsSmall;
+}
+
+/* ---- 歌词层 ---- */
+QWidget#lyricsRoot {
+    background: rgba(20, 20, 22, 176);
+    border-radius: 12px;
+}
+
+QWidget#lyricsRoot QLabel {
+    color: @textSecondary;
+    font-size: 15px;
+    qproperty-alignment: AlignHCenter;
+}
+
+QWidget#lyricsRoot QLabel[current="true"] {
+    color: @textPrimary;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* ---- 按钮（图标按钮统一透明底） ---- */
+QToolButton {
+    background: transparent;
+    border: 0px;
+    border-radius: 8px;
+    padding: 0px;
+}
+
+QToolButton:hover {
+    background: @btnPill;
+}
+
+QToolButton:pressed {
+    background: @btnPillHover;
+}
+
+QToolButton#playButton {
+    background: @btnPill;
+    border-radius: 22px;
+}
+
+QToolButton#playButton:hover {
+    background: @btnPillHover;
+}
+
+/* 迷你窗紧凑模式：播放键缩到 36px，圆角同步收小，保持正圆。 */
+QToolButton#playButton[compact="true"] {
+    border-radius: 18px;
+}
+
+QToolButton#winClose:hover {
+    background: @closeHover;
+}
+
+QToolButton#winMinimize:hover,
+QToolButton#winMaximize:hover {
+    background: @btnPill;
+}
+
+QToolButton#badgeButton {
+    background: @badgeBg;
+    border-radius: 12px;
+    color: @badgeText;
+    font-size: @fsSmall;
+    padding: 0px 10px;
+}
+
+QToolButton#badgeButton:hover {
+    background: @btnPillHover;
+}
+
+QToolButton#speedButton {
+    background: transparent;
+    color: @iconIdle;
+    font-size: @fsSmall;
+    padding: 0px 4px;
+}
+
+QToolButton#speedButton:hover {
+    color: @iconHover;
+}
+
+QToolButton#viewToggleButton {
+    background: transparent;
+    border-radius: 8px;
+}
+
+QToolButton#viewToggleButton:hover {
+    background: @btnPill;
+}
+
+/* 0.7.0：侧栏头部「删除所选」按钮。与 viewToggleButton 同一套外观，
+   但 objectName 独立 —— 两个按钮同名会让 findChildren 无法区分，样式命中面也含糊。 */
+QToolButton#removeSelectedButton {
+    background: transparent;
+    border-radius: 8px;
+}
+
+QToolButton#removeSelectedButton:hover {
+    background: @btnPill;
+}
+
+/* ---- 中央打开按钮 / 添加文件 ---- */
+QPushButton#centerOpenButton {
+    background: @openBtnBg;
+    color: @openBtnText;
+    border: 0px;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: @fsBody;
+}
+
+QPushButton#centerOpenButton:hover {
+    background: @btnPillHover;
+    color: @iconHover;
+}
+
+QPushButton#addFileButton {
+    background: @badgeBg;
+    color: @textPrimary;
+    border: 0px;
+    border-radius: 11px;
+    padding: 4px 12px;
+    font-size: @fsSmall;
+}
+
+QPushButton#addFileButton:hover {
+    background: @btnPillHover;
+    color: @iconHover;
+}
+
+QPushButton#browserButton {
+    background: @bgItem;
+    color: @textPrimary;
+    border: 0px;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: @fsSmall;
+}
+
+QPushButton#browserButton:hover {
+    background: @btnPill;
+    color: @iconHover;
+}
+
+/* ---- 音量滑块（进度条为自绘控件 SeekSlider，不用 QSS） ---- */
+QSlider#volumeSlider {
+    background: transparent;
+}
+
+QSlider#volumeSlider::groove:horizontal {
+    height: 4px;
+    background: @trackIdle;
+    border-radius: 2px;
+}
+
+QSlider#volumeSlider::sub-page:horizontal {
+    background: @trackPlayed;
+    border-radius: 2px;
+}
+
+QSlider#volumeSlider::add-page:horizontal {
+    background: @trackIdle;
+    border-radius: 2px;
+}
+
+QSlider#volumeSlider::handle:horizontal {
+    width: 10px;
+    height: 10px;
+    margin: -3px 0px;
+    border-radius: 5px;
+    background: @handle;
+}
+
+/* ---- 弹出菜单（5.9 下必须同时写 background 与 border，否则出原生白边） ---- */
+QMenu {
+    background: @bgTitleBar;
+    border: 1px solid @border;
+    padding: 4px;
+    color: @textPrimary;
+}
+
+QMenu::item {
+    background: transparent;
+    color: @textPrimary;
+    padding: 6px 20px 6px 14px;
+    border-radius: 6px;
+    font-size: @fsBody;
+}
+
+QMenu::item:selected {
+    background: @btnPill;
+    color: @iconHover;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: @divider;
+    margin: 4px 6px;
+}
+
+/* ---- 滚动条 ---- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 2px 2px 2px 0px;
+    border: 0px;
+}
+
+QScrollBar::handle:vertical {
+    background: @btnPill;
+    border-radius: 3px;
+    min-height: 24px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: @btnPillHover;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0px;
+    background: transparent;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 8px;
+    border: 0px;
+}
+
+QScrollBar::handle:horizontal {
+    background: @btnPill;
+    border-radius: 3px;
+    min-width: 24px;
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0px;
+    background: transparent;
+}
+
+/* ---- 分隔条（视觉上即设计稿的 gutter） ---- */
+QSplitter::handle {
+    background: @bgWindow;
+}
+
+QSplitter::handle:hover {
+    background: @bgWindow;
+}
+
+/* ---- 提示气泡 ---- */
+QToolTip {
+    background: @bgTitleBar;
+    color: @textPrimary;
+    border: 1px solid @border;
+    padding: 4px 8px;
+    font-size: @fsSmall;
+}

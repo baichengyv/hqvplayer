@@ -1,0 +1,23 @@
+[probe] stage=start
+[probe] stage=qapp-ready
+[probe] stage=config-ready ffmpeg=/tmp/dnd052e/opt/hqvplayer/bin/ffmpeg ffprobe=/tmp/dnd052e/opt/hqvplayer/bin/ffprobe cache=/tmp/hqvplayer-dnd-probe-cache
+[probe] stage=controller-ready
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[probe] stage=window-ready
+[probe] stage=window-shown
+[probe] 控件定位成功：videoSurface=0x55f65948f340 playlistWidget=0x55f65957a170
+[ui] 拖放进入：可播放 1 个（非本地 0，不支持 0，目录 0）
+[probe] DragEnter accepted=1 dropAction=1
+[probe] DragMove accepted=1 dropHint=1
+[probe] 模式=hover（不放下事件）
+[probe] playlistCount=0
+[probe] dropAccepted=0
+[probe] hasFrame=0
+[probe] hasActiveMedia=0
+[probe] activeMediaPath=
+[probe] decoderError=
+[probe] dropHint=1
+[probe] statusText=就绪
+[probe] screenshot=final-hover.png
+[probe] afterDragLeave dropHint=0
+[probe] exit=0

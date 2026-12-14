@@ -14,7 +14,7 @@ if [[ ! -x "${GUI_BIN}" ]]; then
 fi
 
 PKG_NAME="hqvplayer"
-PKG_VERSION="0.2.4"
+PKG_VERSION="0.7.0"
 PKG_ROOT="${XC_ROOT}/build/package/${PKG_NAME}_${PKG_VERSION}_amd64"
 OUT_DIR="${XC_ROOT}/build/package"
 
@@ -26,7 +26,16 @@ mkdir -p \
     "${PKG_ROOT}/opt/${PKG_NAME}/lib/platforms" \
     "${PKG_ROOT}/usr/bin" \
     "${PKG_ROOT}/usr/share/applications" \
-    "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps"
+    "${PKG_ROOT}/usr/share/mime/packages" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/16x16/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/24x24/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/32x32/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/48x48/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/64x64/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/128x128/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/256x256/apps" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/512x512/apps"
 
 # ---- 主程序 ----
 install -m 0755 "${GUI_BIN}" "${PKG_ROOT}/opt/${PKG_NAME}/bin/hqvplayer"
@@ -151,30 +160,62 @@ if [[ -f "${XC_BUILD_DIR}/VersionManifest.txt" ]]; then
     }
 fi
 
+# ---- MIME 类型定义（video/x-dav）----
+# 0.5.1 缺陷修复：银河麒麟系统未定义 video/x-dav，桌面入口里写 MimeType=video/x-dav
+# 只是"空声明"，.dav 会落到 application/octet-stream，文件管理器因此不认。
+# 随包提供类型定义并让 postinst 刷新系统 MIME 数据库；用户级兜底注册见
+# src/app/MimeRegistrar.cpp（kare 容器里系统级写入需要 root，只能走用户级）。
+cat > "${PKG_ROOT}/usr/share/mime/packages/${PKG_NAME}.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="video/x-dav">
+    <comment>Dahua surveillance video</comment>
+    <comment xml:lang="zh_CN">大华监控录像</comment>
+    <glob pattern="*.dav"/>
+    <magic priority="60">
+      <match value="DAHUA" type="string" offset="0"/>
+    </magic>
+    <magic priority="50">
+      <match value="DHAV" type="string" offset="0"/>
+    </magic>
+  </mime-type>
+</mime-info>
+EOF
+
 # ---- 桌面入口 ----
 cat > "${PKG_ROOT}/usr/share/applications/${PKG_NAME}.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Version=1.0
 Name=HQvPlayer
-Comment=本地视频播放器（PotPlayer / 快播简洁风格）
-Comment[en_US]=Local video player
+Comment=HQvPlayer 播放器 —— 本地视频 / 音乐播放（深色自绘界面）
+Comment[en_US]=HQvPlayer — local video and music player (dark frameless UI)
 Exec=hqvplayer %f
 Icon=hqvplayer
 Terminal=false
 Categories=AudioVideo;Player;Video;
-MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;video/x-flv;video/webm;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/mpeg;video/x-flv;video/webm;video/x-ms-wmv;audio/mpeg;audio/mp4;audio/flac;audio/x-flac;audio/x-wav;audio/wav;audio/aac;audio/ogg;audio/x-vorbis+ogg;audio/x-ms-wma;audio/x-ape;audio/midi;video/x-dav;video/dav;
 EOF
 
-# ---- 图标（简洁播放三角，深底蓝三角，与 UI 主题一致）----
-cat > "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps/${PKG_NAME}.svg" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1b1b1f"/>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#3a3a42" stroke-width="2"/>
-  <polygon points="25,18 48,32 25,46" fill="#5a90ff"/>
-</svg>
-EOF
+# ---- 图标：内嵌 PNG 的 SVG 包装 + 8 个尺寸 PNG ----
+# 0.6.2 起品牌图标是用户提供的 Q 标（抠图透明底），矢量真源已不存在；
+# SVG 只是内嵌 256px PNG 的包装（部分宿主文件管理器只能读 SVG，故一并安装）；
+# 程序内渲染与任务栏取图一律走 PNG（交付 Qt 5.9.5 无 QtSvg，PNG 编译进 QtGui）。
+install -m 0644 "${XC_ROOT}/resources/brand/hqvplayer.svg" \
+    "${PKG_ROOT}/usr/share/icons/hicolor/scalable/apps/${PKG_NAME}.svg"
+
+icon_png_count=0
+for icon_size in 16 24 32 48 64 128 256 512; do
+    icon_src="${XC_ROOT}/resources/icons/app/${PKG_NAME}-${icon_size}.png"
+    if [[ ! -f "${icon_src}" ]]; then
+        fail "缺少桌面图标 ${icon_src}（先执行 bash tools/gen-icons.sh 生成并提交）"
+        exit 1
+    fi
+    install -m 0644 "${icon_src}" \
+        "${PKG_ROOT}/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps/${PKG_NAME}.png"
+    icon_png_count=$((icon_png_count + 1))
+done
+log "桌面图标：1 个 SVG + ${icon_png_count} 个 PNG"
 
 # ---- DEBIAN/postinst：刷新桌面数据库，让 MIME 关联在「打开方式」中可见 ----
 # 默认播放器本身由应用首次启动时的问答框引导设置（用户会话内 xdg-mime），
@@ -182,6 +223,11 @@ EOF
 cat > "${PKG_ROOT}/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
+# 刷新 MIME 数据库：把 video/x-dav 类型真正注册进系统数据库，
+# 否则桌面入口的 MimeType 声明依旧是空声明（.dav 仍会落到 octet-stream）。
+if command -v update-mime-database >/dev/null 2>&1; then
+    update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
@@ -198,9 +244,14 @@ Priority: optional
 Architecture: amd64
 Maintainer: 信创平台团队 <support@example.com>
 Depends: libc6, libstdc++6
-Description: HQvPlayer 本地视频播放器
- 自主可控的本地视频播放器，Qt5 Widgets + libmpv，支持本地开放格式与
- 监控导出录像，畸形录像全自动后台修复。PotPlayer / 快播简洁深色风格。
+Description: HQvPlayer 本地视频 / 音乐播放器
+ 自主可控的本地视频与音乐播放器，Qt5 Widgets + libmpv，支持本地开放格式、
+ 音频播放、LRC 歌词与视频抽帧，监控导出录像畸形自动后台修复。
+ 播放列表支持鼠标可达的删除入口（右键菜单 / 条目「×」/ 侧栏删除按钮），
+ 控制栏外侧一对键为快退/快进 10 秒、内侧一对键为上一个/下一个，
+ 逐帧步进收在「⋯」菜单内，控制栏按自身宽度分级降级，中央打开按钮居中于视频区。
+ 深色中性灰阶主题（无强调色），无边框圆角自绘窗口与程序化矢量图标体系。
+ 自带 video/x-dav MIME 类型定义与桌面入口（含 .dav 双击关联），
  自带 Qt5 / libmpv / FFmpeg 全套解码库与 ffprobe/ffmpeg 工具，
  离网安装无需另装 ffmpeg 包；RUNPATH 固定 \$ORIGIN/../lib。
 EOF

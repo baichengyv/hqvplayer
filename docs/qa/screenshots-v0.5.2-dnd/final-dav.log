@@ -1,0 +1,24 @@
+[probe] stage=start
+[probe] stage=qapp-ready
+[probe] stage=config-ready ffmpeg=/tmp/dnd052e/opt/hqvplayer/bin/ffmpeg ffprobe=/tmp/dnd052e/opt/hqvplayer/bin/ffprobe cache=/tmp/hqvplayer-dnd-probe-cache
+[probe] stage=controller-ready
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+[probe] stage=window-ready
+[probe] stage=window-shown
+[probe] 控件定位成功：videoSurface=0x5a1127168300 playlistWidget=0x5a112729c960
+[ui] 拖放进入：可播放 1 个（非本地 0，不支持 0，目录 0）
+[probe] DragEnter accepted=1 dropAction=1
+[probe] DragMove accepted=1 dropHint=1
+[probe] Drop accepted=1 dropHintAfter=0
+[probe] dropStatusText=已加入 1 个媒体文件，正在播放：NVR_ch1_main_20261209000000_20261209000059.dav
+[ui] 软件解码启动（尺寸就绪）：/tmp/hqvplayer-dnd-probe-cache/dav/22b2733875400f84.mkv 1280x960 @25fps，起始 0s
+[probe] playlistCount=1
+[probe] dropAccepted=1
+[probe] hasFrame=1
+[probe] hasActiveMedia=1
+[probe] activeMediaPath=/tmp/hqvplayer-dnd-probe-cache/dav/22b2733875400f84.mkv
+[probe] decoderError=
+[probe] dropHint=0
+[probe] statusText=大华 DAV 已转换，命中缓存直接播放
+[probe] screenshot=final-dav.png
+[probe] exit=0

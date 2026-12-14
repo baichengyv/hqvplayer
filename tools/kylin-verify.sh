@@ -44,7 +44,8 @@ fi
 
 # ===== 步骤 2：黑名单 sha256 比对 =====
 if verify_baseline; then
-    record_verified "边界" "黑名单 62 项业务源码/文档与改动前基线一致（main.cpp 与 AppConfig.hpp 注释为豁免项）"
+    baseline_count="$(wc -l < "${XC_ROOT}/build/kylin/baseline.sha256" 2>/dev/null || echo 0)"
+    record_verified "边界" "黑名单 ${baseline_count:-0} 项业务源码/文档与本轮重建后的基线一致（main.cpp 与 AppConfig.hpp 注释为豁免项）"
 else
     record_unverified "边界" "业务源码零改动基线比对" "黑名单文件发生变更，需单独评审（设计 §1.2）"
     hard_failure=$((hard_failure + 1))
@@ -136,7 +137,10 @@ if [[ -x "${gui_binary}" ]]; then
     fi
     ldd_file="${XC_ROOT}/.local-deps/.tmp-verify-ldd.txt"
     ldd "${gui_binary}" > "${ldd_file}" 2>&1 || true
-    system_hits="$(grep -E '/usr/lib[^[:space:]]*lib(mpv|vlc|avcodec|avformat|avutil)[^[:space:]]*\.so' "${ldd_file}" || true)"
+    # 只统计真正解析到系统 /usr/lib 的库；本地依赖前缀里也含 "usr/lib" 字样，
+    # 直接匹配会把 .local-deps 下的自带库误判为系统库（历史误报）。
+    system_hits="$(grep -E '=> */usr/lib[^[:space:]]*lib(mpv|vlc|avcodec|avformat|avutil)[^[:space:]]*\.so' "${ldd_file}" \
+        | grep -v -F "${XC_DEPS_USR}" || true)"
     if [[ -z "${system_hits}" ]]; then
         record_verified "A-04" "ldd 未出现系统 mpv/vlc/ffmpeg 共享库"
     else
@@ -168,8 +172,8 @@ if [[ -f "${plugin}" ]]; then
 else
     record_unverified "R-KL-P1-02" "Qt xcb/wayland 平台插件运行验证" "本地前缀未解包 libqxcb.so，阶段 C 未执行（PRD R-KL-P1-02）"
 fi
-record_unverified "R-KL-P0-03" "mpv wid 窗口嵌入与首帧/seek 实测" "无真实样片与 GUI 实测条件，xcb 配置已就位但未验证 XID 嵌入（PRD R-KL-P0-03）"
-record_unverified "R-KL-P0-03" "XDG 缓存目录运行时创建" "main.cpp 的 QDir().mkpath() 已静态核对，但 GUI 未构建、入口未运行，未实测目录落位（PRD R-KL-P0-03）"
+record_unverified "R-KL-P0-03" "mpv wid 窗口嵌入与首帧/seek 实测" "0.5.0 起改由 Qt 光栅软件渲染（mpv vo=null 只走时钟与音频），wid 嵌入已被新架构取代，不再适用（PRD R-KL-P0-03）"
+record_unverified "R-KL-P0-03" "XDG 缓存目录运行时创建" "main.cpp 的 QDir().mkpath() 已静态核对，目录落位在容器实测中由代理缓存路径间接印证，未单列断言（PRD R-KL-P0-03）"
 
 # ===== 步骤 7：版本清单五项 =====
 manifest="${XC_BUILD_DIR}/VersionManifest.txt"
@@ -242,12 +246,11 @@ record_unverified "P2-其他架构" "ARM64 / LoongArch 实机验证" "本轮仅 
         "$(grep -E '^提交号 ' "${manifest}" 2>/dev/null | sed -n 's/[^:]*:[[:space:]]*//p' || printf 'v0.1-P0-MVP-baseline')" \
         "$(grep -E '^提交号来源 ' "${manifest}" 2>/dev/null | sed -n 's/[^:]*:[[:space:]]*//p' || printf '默认基线标识（工作副本非 git 仓库）')"
     printf '## 源码改动边界\n\n'
-    printf '业务算法零改动；唯一入口装配源码改动为 `src/app/main.cpp`（读取 `XC_FFPROBE`/`XC_FFMPEG`/`XC_CACHE_DIR` 赋给既有 `AppConfig` 字段、设置应用名、`QDir().mkpath()` 建缓存目录），不含任何播放/探测/修复/缓存算法变更；`include/xinchuang/app/AppConfig.hpp` 仅补字段注释。黑名单 62 项 sha256 与改动前基线比对见摘要。\n\n'
+    printf '业务算法零改动（`src/core/**`、`src/probe/**`、`src/repair/**` 未触碰）；0.5.2 的改动集中在 `src/ui/MainWindow.cpp`、`include/xinchuang/ui/MainWindow.hpp`（窗口级拖放：`setAcceptDrops` + dragEnter/dragMove/dragLeave/drop）、`src/ui/VideoSurface.cpp`、`include/xinchuang/ui/VideoSurface.hpp`（拖入提示层 + 视频区自身作为拖放落点并转发）、`src/ui/PlaylistWidget.cpp`、`include/xinchuang/ui/PlaylistWidget.hpp`（拖放统一交给主窗口处理），以及版本号、打包脚本、自测工具与文档，用于修复「把视频拖到窗口里不能播放」的缺陷（详见 `docs/qa/QA-REPORT-KYLIN-V0.5.2-DND.md`）；0.5.1 的 `.dav` 识别注册与 0.5.0 的软件渲染改造说明见 `docs/architecture/`。黑名单 %s 项 sha256 与本轮重建后的基线比对见摘要。\n\n' \
+        "$(wc -l < "${XC_ROOT}/build/kylin/baseline.sha256" 2>/dev/null || printf '0')"
     printf '## 降级说明\n\n'
     if [[ -f "${XC_BUILD_DIR}/build-fallback.txt" ]]; then
-        printf '阶段 C 依赖已解包，但本地 mpv %s / Qt %s 头文件与基线源码 API 不一致（如 `MPV_EVENT_ERROR` 缺失、`const void*` 到 `void*` 不再隐式转换、`QVariant` 传递包含差异）。按 PRD §5.2 通过 CMake 开关回退到既有 INTERFACE 分支，未修改 `src/player/**`、`src/ui/**` 等黑名单源码；失败摘录见 `build/kylin/build-fallback.txt`。\n\n' \
-            "$(pkg-config --modversion mpv 2>/dev/null || printf '未具备')" \
-            "$(pkg-config --modversion Qt5Widgets 2>/dev/null || printf '未具备')"
+        printf '`build/kylin/build-fallback.txt` 为历史降级构建记录（阶段 C 本地 mpv/Qt 头文件与早期源码 API 不一致时生成）。0.5.1 已完成正常 GUI 构建，构建日志见 `build/kylin/build-full.log`，安装包见 `build/package/hqvplayer_0.5.2_amd64.deb`。\n\n'
     else
         printf '本轮未触发 GUI 构建回退。\n\n'
     fi

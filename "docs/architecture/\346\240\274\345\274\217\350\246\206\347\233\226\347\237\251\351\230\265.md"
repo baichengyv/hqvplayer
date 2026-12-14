@@ -28,6 +28,7 @@
 | MPEG-TS | .ts .m2ts | 监控平台导出 | P0 | PAT/PMT 不连续、无索引、起始 PTS 非 0 | 待验证 |
 | 裸 ES 流 | .h264 .264 .h265 .265 .hevc | NVR 导出 | P0 | 无容器、无帧率元数据，必须注入预设 | 待验证 |
 | MPEG-PS | .mpg .vob .ps | 老平台导出 | P1 | 时间戳跳变 | 待验证 |
+| DAV（大华） | .dav | 大华 NVR 导出 | P1 | 专有头需 FFmpeg 4.0+ 的 `dhav` 解封装器；随包 FFmpeg 3.4 仅能按 MPEG-TS/PS/裸流兜底 | 待验证 |
 | FLV | .flv | 通用、平台导出 | P1 | 老式时间戳写法 | 待验证 |
 | WebM | .webm | 通用 | P1 | VP9/AV1 在低端机上解码性能 | 待验证 |
 | RM / RMVB | .rm .rmvb | 老片源 | P2 | RealVideo 解码依赖 FFmpeg 支持，需实测 | 待验证 |

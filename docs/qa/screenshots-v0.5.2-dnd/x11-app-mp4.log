@@ -1,0 +1,63 @@
+qt.qpa.screen: adding QXcbScreen(0x5c2131fe8b10, name="Virtual-1", geometry=1280x800+0+0, availableGeometry=1280x752+0+0, devicePixelRatio=1.0, logicalDpi=QPair(96.0,96.0), physicalSize=338.0x211.0mm, screenNumber=0, virtualSize=1280x800 (1280.0x800.0mm), orientation=Qt::ScreenOrientation(LandscapeOrientation), depth=24, refreshRate=59.0, root=403, windowManagerName="LG3D") (Primary: true )
+qt.qpa.screen: primary output is "Virtual-1"
+qt.qpa.input.devices: XInput version 2.2 is available and Qt supports 2.2 or greater
+qt.qpa.input.devices: input device  Virtual core XTEST pointer ID 4
+qt.qpa.input.devices:    has 10 buttons
+qt.qpa.input.devices:    has valuator "Rel X" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Y" recognized? true
+qt.qpa.input.devices:    it's a scrolling device
+qt.qpa.input.devices: input device  xwayland-pointer:43 ID 6
+qt.qpa.input.devices:    has 10 buttons
+qt.qpa.input.devices:    has valuator "Abs X" recognized? true
+qt.qpa.input.devices:    has valuator "Abs Y" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Horiz Wheel" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Vert Wheel" recognized? true
+qt.qpa.input.devices:    it's a scrolling device
+qt.qpa.input.devices: input device  xwayland-relative-pointer:43 ID 7
+qt.qpa.input.devices:    has 10 buttons
+qt.qpa.input.devices:    has valuator "Rel X" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Y" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Horiz Wheel" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Vert Wheel" recognized? true
+qt.qpa.input.devices:    it's a scrolling device
+qt.qpa.input.devices: input device  xwayland-pointer-gestures:43 ID 8
+qt.qpa.input.devices:    has 10 buttons
+qt.qpa.input.devices:    has valuator "Rel X" recognized? true
+qt.qpa.input.devices:    has valuator "Rel Y" recognized? true
+qt.qpa.input.devices:    it's a scrolling device
+qt.qpa.gl: Choosing xcb gl-integration based on following priority
+ ("xcb_glx", "xcb_egl")
+qt.qpa.gl: Failed to create xcb gl-integration
+[ui] 主窗口拖放接收：已启用
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+qt.qpa.input: XInput 2.2: Selecting press/release/motion events in addition to touch
+[player] 视频后端：software（mpv vo=null，画面由 Qt 光栅绘制）
+qt.qpa.input: XI2 mouse enter 1000,82, mode 0, detail 4, time 3983014
+qt.qpa.input: XI2 mouse enter 1000,82, mode 0, detail 4, time 3983014
+qt.qpa.input: XI2 mouse enter 1000,82, mode 0, detail 4, time 3983014
+qt.qpa.input: XI2 mouse enter 67,82, mode 0, detail 3, time 3983014
+qt.qpa.input.events: XI2 mouse motion 67,82, time 3983023, source MouseEventNotSynthesized
+qt.qpa.input: XI2 mouse leave, mode 0, detail 3, time 3987067
+qt.qpa.input: XI2 mouse enter 690,340, mode 0, detail 4, time 3987067
+qt.qpa.input: XI2 mouse enter 690,340, mode 0, detail 3, time 3987067
+qt.qpa.input.events: XI2 mouse motion 690,340, time 3987067, source MouseEventNotSynthesized
+[ui] 拖放进入：可播放 1 个（非本地 0，不支持 0，目录 0）
+qt.qpa.input: XI2 mouse leave, mode 0, detail 3, time 3987271
+qt.qpa.input: XI2 mouse leave, mode 0, detail 4, time 3987271
+qt.qpa.input: XI2 mouse leave, mode 0, detail 4, time 3987271
+qt.qpa.input: XI2 mouse leave, mode 0, detail 4, time 3987271
+qt.qpa.input: XI2 mouse leave, mode 0, detail 4, time 3987271
+[ui] 软件解码启动（尺寸就绪）：/tmp/dnd-media/av-copy.mp4 640x360 @25fps，起始 0s
+[ui] 软件解码启动（尺寸就绪）：/home/pompeii/.cache/hqvplayer/proxy/73066d4a7ad42a9e.mp4 640x360 @25fps，起始 0.296897s
+qt.qpa.input: XI2 mouse enter 690,340, mode 0, detail 4, time 3997050
+qt.qpa.input: XI2 mouse enter 690,340, mode 0, detail 4, time 3997050

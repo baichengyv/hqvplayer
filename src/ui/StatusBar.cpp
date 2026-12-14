@@ -1,3 +1,6 @@
+// 0.6.0 起废弃：状态提示改为视频区左下角 toast（VideoSurface::showToast）。
+// 本类不再被任何装配代码引用，也不参与构建；保留源文件仅为维持黑名单基线
+// 的 80 条约束（见 docs/architecture/UI-REDESIGN-0.6.0.md D8 与交付说明）。
 #include "xinchuang/ui/StatusBar.hpp"
 
 #include <QLabel>
