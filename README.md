@@ -2,6 +2,17 @@
 
 面向银河麒麟 V11（Kylin Linux Desktop V11, x86_64）的**本地视频 / 音乐播放器**。基于 C++17 + Qt 5 Widgets + libmpv，UI 采用简洁深色风格。
 
+> ## 📥 下载 / 捐助支持
+>
+> **v0.7.0 安装包（麒麟 V11 x86_64）**：[hqvplayer_0.7.0_amd64.deb（约 46 MB）](https://github.com/baichengyv/hqvplayer/releases/download/v0.7.0/hqvplayer_0.7.0_amd64.deb)
+>
+> ```bash
+> sudo dpkg -i hqvplayer_0.7.0_amd64.deb   # 装完注销重登一次，刷新桌面图标
+> ```
+>
+> 免费使用，无强制依赖。如果觉得好用，欢迎在捐助时**留言或留下联系方式**提需求、报问题、说改进建议 —— 每一条我都会看。完整介绍、收款码与安装说明见 **[下载与支持页](docs/support/DOWNLOAD-AND-SUPPORT.md)**。
+
+
 > 当前版本 **0.7.0**：**播放列表可删除** + **控制栏快进快退/上一条下一条对调** + **窄窗口不再挤压、中央按钮严格居中** + **桌面介绍改用 HQvPlayer 播放器**。0.7.0 的四项都来自用户实测反馈：
 >
 > 1. **播放列表添加了视频不能删除** —— 0.6.x 的 `PlaylistWidget::removeCurrent()` 只挂在键盘 Delete 键上，界面上没有任何鼠标可达的入口。0.7.0 补齐三处：**右键上下文菜单**（「从播放列表移除」支持多选 /「清空播放列表」/「播放所选」）、**条目 hover 时右侧出现的「×」按钮**（`PlaylistItemDelegate` 自绘 + `PlaylistWidget` 命中处理，两者共用 `removeButtonRect()` 同一份几何）、**侧栏头部新增「删除所选」图标按钮**；原有 Delete 键保留。删除通过新增的 `setItemsRemovedCallback` 通知 `MainWindow`：删掉的若是正在播放的条目，走既有 `stopPlayback()` 停播、清空画面与当前媒体、列表其余条目保留，高亮/选中状态同步刷新不悬空。
@@ -110,6 +121,7 @@ hqvplayer /path/to/video.dav   # 也可直接带文件启动（桌面双击即�
 | `docs/qa/QA-REPORT-KYLIN-V0.5.1-MIME.md` | 0.5.1 `.dav` 识别修复的自测与验收记录 |
 | `docs/qa/QA-REPORT-KYLIN-V0.5.2-DND.md` | 0.5.2 窗口级拖放修复的自测与验收记录 |
 | `docs/architecture/WINDOW-DND-DATAFLOW.md` | 0.5.2 拖放数据流（事件 → 过滤 → 入列 → 起播） |
+| `docs/support/DOWNLOAD-AND-SUPPORT.md` | 下载页：分享文案、安装步骤、捐助收款码与留言说明 |
 
 ## 已知限制
 
